@@ -631,3 +631,24 @@ painel exibiu 6,5 mi para a manobra e 15,5 mi restantes. A validação no veícu
 
 [Busca em km](telas/pr30-busca-km.png) · [Busca em mi](telas/pr30-busca-mi.png) ·
 [Central em mi](telas/pr30-central-mi.png) · [Pré-visualização do painel](telas/pr30-painel-mi.png)
+
+## Issue #26 — navegação na central sem painel e busca de lugares perto
+
+A rota nativa guia na central quando `cluster_mode` é `manual` ou quando a projeção não está ativa.
+A busca fica atrás de `PlaceProvider`. A implementação aberta não usa chave: Photon com viés,
+Overpass para Recarga/Combustível/Estacionamento (mais perto primeiro) e Nominatim só se o Photon
+falhar. Google Places e HERE ficam de fora; o HERE (issue #28) entra depois na mesma interface.
+
+Checklist no carro (pelo dono; sem acesso do agente):
+
+- [ ] Modo manual, app Painel Livre: calcular uma rota e ver na central a manobra, a distância, a rua,
+  a chegada e o mapa seguindo o carro. Arrastar o mapa para de seguir; Centralizar volta.
+- [ ] Home mostra a manobra no atalho; o toque volta ao mapa. O botão de rota do dock mostra a seta.
+- [ ] Modos só com rota e sempre, com o painel ligado: o mapa guia no painel; a central fica no resumo.
+- [ ] Maps e Waze, no modo manual, abrem na central (a rota não pede o painel).
+- [ ] Recarga, Combustível e Estacionamento listam lugares perto, do mais próximo ao mais longe.
+- [ ] Sem internet, a busca avisa em vez de ficar em branco.
+
+Validação nesta máquina, antes de qualquer edição: **274 testes JVM, 0 falhas**. Depois:
+**292 testes JVM, 0 falhas** (os 274 anteriores seguem passando; 18 novos) e `assembleDebug`.
+Sem emulador e sem teste no carro. `versionCode` permanece 13.

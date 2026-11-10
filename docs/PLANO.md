@@ -615,3 +615,11 @@ Teste da v0.5.5-teste no carro de Paulo, DiLink 3.0, `adb` em `172.26.89.229:555
 - [x] Restauração da página da central ao girar.
 - [ ] Conferir a rotação física no Android 10 do carro, com a central em Início e Navegação e
   o painel projetado. Verificar a legibilidade e a continuidade da projeção ao voltar à paisagem.
+
+## Issue #25 — Unidades (não lançado)
+
+Ajustes ganhou a seção Unidades. O conversor `Units` formata clima, autonomia, tempo, pneus,
+manobra e restante da rota. O padrão é métrico com pressão em psi. O carro não muda de unidade.
+Consumo elétrico e de combustível têm preferência e formatador; ainda não há sinal lido para
+mostrar na tela. Sem bump de versão. Conferir no carro: trocar cada item em Ajustes e ver o
+mesmo número na central, no cartão do painel e na navegação.

@@ -25,7 +25,7 @@ O que faz:
   Navegação, Mídia, Telefone, Apps e Ajustes. Temas claro e escuro, tela deitada ou em pé.
 - **Telefone e tempo**: discador próprio (liga pelo sistema ou abre o app de telefone do carro) e,
   tocando no tempo, a previsão das próximas horas e dos próximos dias (Open-Meteo).
-- **Aba Navegação**: busca de endereço e de lugares perto (Photon, Overpass e Nominatim, sem chave),
+- **Aba Navegação**: busca de endereço e de lugares perto (Photon e Overpass, sem chave),
   lugares guardados e recentes, mapa com a posição do carro; escolha Google Maps, Waze ou o mapa
   do próprio app. Sem o mapa no painel, a rota do app guia nesta tela.
 - **Automático**: liga o mapa no painel quando uma rota começa e devolve o painel original da BYD
@@ -141,9 +141,8 @@ comportamento do DashCast. Nada escreve no CAN. Use por sua conta e risco; não 
   `app/src/main/assets/licencas/`), empacotadas no app — nada é baixado ao usar.
 - Ícones [Material Icons](https://fonts.google.com/icons) (Apache-2.0) no discador e no painel. Tempo: [Open-Meteo](https://open-meteo.com)
   (posição arredondada a ~10 km). Busca: [Photon](https://photon.komoot.io) (endereço; posição com 4 casas,
-  cerca de 11 m), [Overpass](https://overpass-api.de) (posto, estacionamento e eletroposto num raio de 8 km)
-  e [Nominatim](https://nominatim.openstreetmap.org) só se o Photon não responder. Os três são OpenStreetMap,
-  sem chave. Overpass e Nominatim esperam 1,1 s entre pedidos.
+  cerca de 11 m), [Overpass](https://overpass-api.de) (posto, estacionamento e eletroposto num raio de 8 km).
+  Ambos usam dados OpenStreetMap. O Overpass espera 1,1 s entre pedidos.
 - SealNav — estudado só por comportamento e protocolo (sala limpa, ver `docs/SEALNAV_RE.md`); nenhum
   código, imagem, voz, chave ou servidor dele é usado.
 

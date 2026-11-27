@@ -636,8 +636,8 @@ painel exibiu 6,5 mi para a manobra e 15,5 mi restantes. A validação no veícu
 
 A rota nativa guia na central quando `cluster_mode` é `manual` ou quando a projeção não está ativa.
 A busca fica atrás de `PlaceProvider`. A implementação aberta não usa chave: Photon com viés,
-Overpass para Recarga/Combustível/Estacionamento (mais perto primeiro) e Nominatim só se o Photon
-falhar. Google Places e HERE ficam de fora; o HERE (issue #28) entra depois na mesma interface.
+Overpass para Recarga/Combustível/Estacionamento (mais perto primeiro). Se o Photon falhar, a tela
+avisa que a busca está indisponível. Google Places e HERE ficam de fora; o HERE (issue #28) entra depois na mesma interface.
 
 Checklist no carro (pelo dono; sem acesso do agente):
 

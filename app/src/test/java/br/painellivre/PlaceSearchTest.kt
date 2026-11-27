@@ -2,7 +2,6 @@ package br.painellivre
 
 import br.painellivre.nav.Place
 import br.painellivre.nav.Places
-import br.painellivre.nav.search.NominatimSearch
 import br.painellivre.nav.search.OpenPlaceSearch
 import br.painellivre.nav.search.OverpassSearch
 import br.painellivre.nav.search.PhotonSearch
@@ -130,35 +129,34 @@ class PlaceSearchTest {
         assertFalse(urls[1].contains("bbox="))
     }
 
-    @Test fun photonForaDoArCaiNoNominatim() = runBlocking {
-        val urls = mutableListOf<String>()
-        val search = scripted { url, agent ->
-            urls += url
-            if (url.contains("photon")) error("timeout")
-            assertTrue(agent.contains("github.com/paulorochagodoi/painel-livre"))
-            """[{"lat":"-23.551","lon":"-46.634","name":"Padaria","display_name":"Padaria, Rua A, São Paulo"}]"""
-        }
-        val result = search.search(PlaceQuery("padaria", nearLat, nearLon))
-        assertEquals(PlaceSearchResult.Status.OK, result.status)
-        assertEquals("Padaria", result.places.single().name)
-        assertEquals("Rua A, São Paulo", result.places.single().address)
-        assertTrue(urls.any { it.contains("nominatim.openstreetmap.org") })
-        assertTrue(NominatimSearch.url("padaria", nearLat, nearLon).contains("lat=-23.5505"))
-    }
-
     @Test fun listaVaziaNaoEFalha() = runBlocking {
         val search = scripted { _, _ -> """{"features":[]}""" }
         val result = search.search(PlaceQuery("lugar nenhum", nearLat, nearLon))
-        // O bbox vazio dispara a segunda tentativa, também vazia: continua EMPTY, sem Nominatim.
+        // O bbox vazio dispara a segunda tentativa, também vazia: continua EMPTY.
         assertEquals(PlaceSearchResult.Status.EMPTY, result.status)
         assertTrue(result.places.isEmpty())
     }
 
-    @Test fun photonENominatimForaSaoIndisponiveis() = runBlocking {
-        val search = scripted { _, _ -> error("rede") }
+    @Test fun falhaNoPhotonNaoConsultaOutroServicoDeEndereco() = runBlocking {
+        val urls = mutableListOf<String>()
+        val search = scripted { url, _ ->
+            urls += url
+            error("rede")
+        }
         val result = search.search(PlaceQuery("padaria", nearLat, nearLon))
         assertEquals(PlaceSearchResult.Status.UNAVAILABLE, result.status)
         assertTrue(result.places.isEmpty())
+        assertEquals(1, urls.size)
+        assertTrue(urls.single().startsWith(PhotonSearch.ENDPOINT))
+    }
+
+    @Test fun falhaAoAmpliarBuscaNoPhotonFicaIndisponivel() = runBlocking {
+        val search = scripted { url, _ ->
+            if (!url.contains("bbox=")) error("rede")
+            """{"features":[]}"""
+        }
+        val result = search.search(PlaceQuery("padaria", nearLat, nearLon))
+        assertEquals(PlaceSearchResult.Status.UNAVAILABLE, result.status)
     }
 
     @Test fun overpassRespeitaOIntervaloECaiNoPhoton() = runBlocking {

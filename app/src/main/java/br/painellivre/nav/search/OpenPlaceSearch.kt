@@ -1,7 +1,6 @@
 package br.painellivre.nav.search
 
 import br.painellivre.nav.Place
-import org.json.JSONArray
 import org.json.JSONObject
 import java.net.URLEncoder
 import java.util.Locale
@@ -11,10 +10,10 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 
 /**
- * Busca aberta, sem chave: Photon para endereço, Overpass para categoria perto do carro
- * e Nominatim só quando o Photon não responde. A posição sai com 4 casas (~11 m).
+ * Busca aberta, sem chave: Photon para endereço e Overpass para categoria perto do carro.
+ * A posição sai com 4 casas (~11 m).
  *
- * Overpass e Nominatim são instâncias públicas: no máximo um pedido a cada
+ * A instância pública do Overpass recebe no máximo um pedido a cada
  * [minOsmIntervalMs]. Photon não entra nesse intervalo (a tela já espera entre teclas).
  */
 class OpenPlaceSearch(
@@ -51,7 +50,7 @@ class OpenPlaceSearch(
         return textSearch(text, lat, lon, query.limit)
     }
 
-    /** Texto: Photon com viés e bbox. Se o bbox não achar nada, tenta de novo sem ele. Se o Photon cair, Nominatim. */
+    /** Texto: Photon com viés e bbox. Se o bbox não achar nada, tenta de novo sem ele. */
     private suspend fun textSearch(text: String, lat: Double?, lon: Double?, limit: Int): PlaceSearchResult {
         val radius = if (lat != null && lon != null) PhotonSearch.TEXT_RADIUS_KM else null
         val nearby = photon(text, lat, lon, radius, osmTag = null, limit)
@@ -60,7 +59,7 @@ class OpenPlaceSearch(
             val wide = photon(text, lat, lon, radiusKm = null, osmTag = null, limit)
             if (wide != null) return wide
         }
-        return nominatim(text, lat, lon, limit)
+        return PlaceSearchResult(emptyList(), PlaceSearchResult.Status.UNAVAILABLE)
     }
 
     /** null = o Photon não respondeu ou devolveu algo que não é GeoJSON. */
@@ -75,16 +74,6 @@ class OpenPlaceSearch(
         val body = runCatching { fetch(PhotonSearch.url(text, lat, lon, radiusKm, osmTag), PHOTON_AGENT) }.getOrNull()
             ?: return null
         val parsed = runCatching { PhotonSearch.parse(body) }.getOrNull() ?: return null
-        val places = PlaceRank.nearest(parsed, lat, lon).take(limit)
-        return PlaceSearchResult(places, if (places.isEmpty()) PlaceSearchResult.Status.EMPTY else PlaceSearchResult.Status.OK)
-    }
-
-    private suspend fun nominatim(text: String, lat: Double?, lon: Double?, limit: Int): PlaceSearchResult {
-        if (!osmAllowed()) return PlaceSearchResult(emptyList(), PlaceSearchResult.Status.UNAVAILABLE)
-        markOsm()
-        val body = runCatching { fetch(NominatimSearch.url(text, lat, lon), OSM_AGENT) }.getOrNull()
-            ?: return PlaceSearchResult(emptyList(), PlaceSearchResult.Status.UNAVAILABLE)
-        val parsed = NominatimSearch.parse(body) ?: return PlaceSearchResult(emptyList(), PlaceSearchResult.Status.UNAVAILABLE)
         val places = PlaceRank.nearest(parsed, lat, lon).take(limit)
         return PlaceSearchResult(places, if (places.isEmpty()) PlaceSearchResult.Status.EMPTY else PlaceSearchResult.Status.OK)
     }
@@ -186,33 +175,6 @@ object OverpassSearch {
             Place(name, area, lat, lon)
         }
     }
-}
-
-/** Nominatim: reserva da busca de texto. Mesma política de uso do Overpass (intervalo e User-Agent). */
-object NominatimSearch {
-    const val ENDPOINT = "https://nominatim.openstreetmap.org/search"
-
-    fun url(text: String, lat: Double?, lon: Double?): String {
-        val b = StringBuilder(ENDPOINT)
-            .append("?format=jsonv2&limit=10&accept-language=pt-BR&q=")
-            .append(urlEncode(text))
-        if (lat != null && lon != null) b.append("&lat=").append(fmt(lat)).append("&lon=").append(fmt(lon))
-        return b.toString()
-    }
-
-    fun parse(body: String): List<Place>? = runCatching {
-        val arr = JSONArray(body)
-        (0 until arr.length()).mapNotNull { i ->
-            val o = arr.getJSONObject(i)
-            val display = o.optString("display_name")
-            val name = o.optString("name").ifEmpty { display.substringBefore(',').trim() }
-            if (name.isEmpty()) return@mapNotNull null
-            val lat = o.optString("lat").toDoubleOrNull() ?: return@mapNotNull null
-            val lon = o.optString("lon").toDoubleOrNull() ?: return@mapNotNull null
-            val address = display.substringAfter(',', "").trim()
-            Place(name, address, lat, lon)
-        }
-    }.getOrNull()
 }
 
 /** Mais perto primeiro. Sem posição, mantém a ordem do provedor. */

@@ -37,7 +37,7 @@ data class Place(val name: String, val address: String, val lat: Double, val lon
 
 /**
  * Busca de endereços e lugares guardados. A busca passa por [PlaceProvider]:
- * hoje [OpenPlaceSearch] (Photon, Overpass e Nominatim, sem chave). Um provedor HERE
+ * hoje [OpenPlaceSearch] (Photon e Overpass, sem chave). Um provedor HERE
  * (issue #28) pode substituir [provider] sem mudar Casa/Trabalho nem a tela.
  * O destino pode ir ao mapa nativo ou aos apps externos.
  */

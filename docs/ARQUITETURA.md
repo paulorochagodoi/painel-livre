@@ -55,7 +55,7 @@ Android 10 é o que a DiLink 3 espera), compileSdk 34.
 | | `Places.kt` | Casa/Trabalho/recentes e abertura da rota. A busca passa por `PlaceProvider` |
 | | `CentralGuide.kt` | **Kotlin puro.** Quando a central guia (modo manual ou sem projeção), câmera, Home e dock |
 | | `search/PlaceProvider.kt` | **Kotlin puro.** Pedido, categoria e resultado. HERE (#28) entra como outra implementação |
-| | `search/OpenPlaceSearch.kt` | **Kotlin puro.** Photon (viés e bbox), Overpass (categoria, mais perto primeiro) e Nominatim se o Photon falhar |
+| | `search/OpenPlaceSearch.kt` | **Kotlin puro.** Photon (viés e bbox), Overpass (categoria, mais perto primeiro) |
 | `info` | `WeatherRepository.kt` | Open-Meteo (posição arredondada a 0,1°, no máximo a cada 15 min; sem dados, 1 vez por minuto): `weather` (cartão) e `forecast` (tela de previsão) do mesmo pedido |
 | | `Forecast.kt` | **Kotlin puro.** `ForecastParser` (URL e leitura de agora, 24 h e 7 dias, rótulos "Agora"/"15h"/"Hoje"/"Amanhã"/"Sáb 25") e `ForecastText` |
 | | `MediaRepository.kt` | Sessão de mídia ativa (`MediaSessionManager`, usa o acesso às notificações) e controles |
@@ -351,7 +351,7 @@ uma orientação nativa ativa. Abrir uma rota externa com sucesso encerra a sess
 
 O cálculo usa a API HTTPS do OSRM público (`router.project-osrm.org`), perfil driving, `steps=true`,
 `geometries=geojson`, `overview=full`: envia **coordenadas precisas de origem e destino**, sem
-identificador pessoal/chave. Busca textual usa o provedor aberto (Photon, com Nominatim só se ele falhar); se houver ambiguidade, é necessário
+identificador pessoal/chave. Busca textual usa o provedor aberto (Photon); se houver ambiguidade, é necessário
 escolher o resultado na busca. Serviço público, sem garantia de disponibilidade, trânsito ou rotas
 atualizadas. Para uso diário avaliar servidor próprio/provedor; não há modo offline nem voz.
 Referência do protocolo: https://project-osrm.org/docs/v5.24.0/api/ (Route/RouteStep/StepManeuver).

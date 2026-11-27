@@ -6,6 +6,9 @@ A v0.4.1 foi a primeira instalada e testada no carro (23/10/2026); as demais val
 
 ## 0.5.10 (versionCode 16) — integração local para teste
 
+APK `PainelLivre-v0.5.10-release.apk`, gerado do commit `9bac681d53b5f2c35ffdb5bb4f03cb7e7bebe04e`.
+SHA-256 `2e5b94b4fc11ec122460dbbe13233ea51d131c32f92f983bb73465540223676b`.
+
 Integra unidades, guia e busca da central, e telemetria somente leitura sobre a prévia 0.5.8.
 O banner, as próximas manobras e a autonomia do painel seguem a unidade escolhida. As notas
 abaixo preservam os resultados individuais de cada PR.

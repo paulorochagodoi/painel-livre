@@ -720,3 +720,7 @@ voltar à paisagem. Os dois endereços sintéticos ficaram salvos separadamente.
 331 testes JVM sem falhas, `assembleDebug` e `lintRelease` sem erros (76 avisos).
 Busca e mapa online, rotação física, projeção real, telemetria do veículo e custo das consultas
 seguem pendentes.
+
+Também conferimos no Android 10, com uma notificação sintética, a preservação de escolhas
+explícitas de telemetria e a ausência de rua e destino no Diagnóstico, no texto copiado
+e no log do app.

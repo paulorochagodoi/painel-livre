@@ -623,3 +623,11 @@ manobra e restante da rota. O padrão é métrico com pressão em psi. O carro n
 Consumo elétrico e de combustível têm preferência e formatador; ainda não há sinal lido para
 mostrar na tela. Sem bump de versão. Conferir no carro: trocar cada item em Ajustes e ver o
 mesmo número na central, no cartão do painel e na navegação.
+
+No Android 10 isolado, o ensaio usou consulta e rota sintéticas. A unidade foi alterada no
+controle de preferência de Ajustes. Ao voltar, a lista reaproveitou o resultado e passou de km
+para mi. A manobra mudou de 10,4 km para 6,5 mi na navegação e na central. A pré-visualização do
+painel exibiu 6,5 mi para a manobra e 15,5 mi restantes. A validação no veículo segue pendente.
+
+[Busca em km](telas/pr30-busca-km.png) · [Busca em mi](telas/pr30-busca-mi.png) ·
+[Central em mi](telas/pr30-central-mi.png) · [Pré-visualização do painel](telas/pr30-painel-mi.png)

@@ -639,6 +639,15 @@ A busca fica atrás de `PlaceProvider`. A implementação aberta não usa chave:
 Overpass para Recarga/Combustível/Estacionamento (mais perto primeiro). Se o Photon falhar, a tela
 avisa que a busca está indisponível. Google Places e HERE ficam de fora; o HERE (issue #28) entra depois na mesma interface.
 
+No Android 10 isolado, uma rota e uma posição sintéticas alimentaram o guia. O aplicativo
+rodou a tela do painel em um display virtual e aplicou os modos pelo seletor de debug. Em
+Cheio → Simples → Cheio → OFF → Cheio, a central mostrou o banner e a seta do dock em Simples
+e OFF. Em Cheio, voltou ao cartão de resumo da rota. A barra superior continuou exibindo o
+status da projeção simulada. O teste foi feito sem rede e não validou mapa, busca ou painel físico.
+
+[Guia em Simples](telas/pr31-simples.png) · [Guia em OFF](telas/pr31-off.png) ·
+[Retorno a Cheio](telas/pr31-cheio-final.png)
+
 Checklist no carro (pelo dono; sem acesso do agente):
 
 - [ ] Modo manual, app Painel Livre: calcular uma rota e ver na central a manobra, a distância, a rua,

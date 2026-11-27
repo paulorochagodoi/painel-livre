@@ -95,12 +95,17 @@ object Units {
 
     /**
      * Manobra ou restante da rota, em metros. Abaixo de 1 km usa a unidade curta (m/ft);
-     * a partir daí, a longa (km/mi). Sem metros, fica o texto que veio da notificação.
+     * a partir daí, a longa (km/mi) com uma casa. Sem metros, fica o texto da notificação.
      * O painel e a navegação chamam esta função para o mesmo número sair igual.
      */
     fun navDistance(meters: Int?, fallback: String?, choice: Choice = Choice.DEFAULT): String? {
         if (meters == null || meters < 0) return fallback?.takeIf { it.isNotBlank() }
-        return if (meters < 1000) shortMeters(meters.toDouble(), choice) else distanceKm(meters / 1000.0, choice)
+        if (meters < 1000) return shortMeters(meters.toDouble(), choice)
+        val km = meters / 1000.0
+        return when (choice.distance) {
+            Distance.KM -> String.format(BR, "%.1f km", km)
+            Distance.MI -> String.format(BR, "%.1f mi", miles(km))
+        }
     }
 
     fun speedKmh(kmh: Double?, choice: Choice = Choice.DEFAULT): String {

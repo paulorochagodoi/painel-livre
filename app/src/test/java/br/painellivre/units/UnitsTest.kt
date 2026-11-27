@@ -122,6 +122,9 @@ class UnitsTest {
         assertEquals(remainingOnCluster, remainingOnNav)
 
         assertEquals("1,2 km", Units.navDistance(1200, "1,2 km"))
+        assertEquals("10,4 km", Units.navDistance(10_400, "10,4 km"))
+        assertEquals("15,5 mi", Units.navDistance(25_000, "25,0 km", imperial))
+        assertEquals("10,4 km", RouteTracker.meters(10_400))
         assertEquals("0,7 mi", Units.navDistance(1200, "1,2 km", imperial))
         assertEquals("4,6 mi", Units.navDistance(7400, "7,4 km", imperial))
         assertEquals("80 m", Units.navDistance(80, "80 m"))

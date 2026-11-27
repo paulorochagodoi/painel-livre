@@ -230,6 +230,7 @@ class LauncherActivity : AppCompatActivity() {
         MediaRepository.start(this)
         applyTheme()
         refreshSetup()
+        placesAdapter.updateUnits(prefs.units)
         renderPlaces()
         renderFavorites()
         // Volta de Ajustes: a unidade nova precisa aparecer sem esperar outra leitura.
@@ -1397,6 +1398,13 @@ class LauncherActivity : AppCompatActivity() {
         private var rows: List<PlaceRow> = emptyList()
         private var painter: AuraPainter? = null
         private var from: android.location.Location? = null
+        private var units = Units.Choice.DEFAULT
+
+        fun updateUnits(choice: Units.Choice) {
+            if (units.distance == choice.distance) return
+            units = choice
+            notifyItemRangeChanged(0, itemCount)
+        }
 
         fun submit(list: List<PlaceRow>, p: AuraPainter, loc: android.location.Location?) {
             rows = list; painter = p; from = loc
@@ -1433,7 +1441,7 @@ class LauncherActivity : AppCompatActivity() {
             h.address.text = p?.address?.ifEmpty { null } ?: if (p == null) h.itemView.context.getString(R.string.fav_tap_to_pick) else ""
             h.address.visibility = if (h.address.text.isNullOrEmpty()) View.GONE else View.VISIBLE
             val km = if (row.kind == "text") null else p?.distanceKm(from)
-            h.distance.text = km?.let { AuraFormat.km(it, Prefs(h.itemView.context).units) } ?: ""
+            h.distance.text = km?.let { AuraFormat.km(it, units) } ?: ""
             h.itemView.setOnClickListener { onClick(row) }
             h.itemView.setOnLongClickListener { onLongClick(row) }
         }

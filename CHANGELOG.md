@@ -15,6 +15,7 @@ Sem mudança de `versionCode`/`versionName` (o release fica com o Paulo).
 - O conversor `Units` é a única conta. A Aura (clima, autonomia, tempo, pneus no carro, busca),
   os cartões do painel (manobra e restante) e a navegação chamam a mesma função. O carro, o CAN
   e o parser continuam em km, metros, km/h, kPa e °C.
+- Resultados já exibidos acompanham a troca de km/mi. Na navegação, km e mi mantêm uma casa decimal.
 - Durante o recálculo da rota nativa, a distância da manobra anterior fica oculta também em pés.
 - Não há leitura de consumo no catálogo de telemetria: a preferência fica guardada e o formatador
   pronto, sem inventar um número na tela.

@@ -10,6 +10,14 @@ valores medidos quando disponíveis, e o Diagnóstico identifica comandos sem re
 A mídia Android e a trava de marcha P funcionam como antes. Os registros abaixo documentam
 rodadas anteriores.
 
+Em Android 10 offline, os controles climáticos estavam desabilitados enquanto a mídia permanecia
+disponível. Chamadas diretas ao runtime rejeitaram ventilação sem releitura e porta-malas sem P
+confirmado. Nos testes JVM, o transporte simulado recebeu zero envios sem estado válido ou sem
+releitura permitida. Os 348 testes JVM passaram. `assembleDebug`, `assembleRelease` e `lintRelease`
+concluíram, com 0 erros e 75 avisos no lint.
+
+[Climatização indisponível em retrato](telas/integracao-clima-indisponivel-retrato.png)
+
 2026-10-24, v0.5.4. A decisão do Paulo autoriza enviar diretamente ao tocar no valor, sem
 diálogo adicional de confirmação. Chave geral e funções com evidência vêm ligadas por padrão. **Nenhuma escrita foi executada no carro nesta rodada.**
 Confirmação no código de referência não significa confirmação na firmware do Song Plus do dono.

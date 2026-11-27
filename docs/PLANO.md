@@ -702,3 +702,5 @@ As seções de cada issue no plano e as entradas do changelog foram reunidas.
 - `TelemetrySnapshot` e `Prefs`: preservam as preferências de unidades e de telemetria, os
   formatadores e a exclusão do endereço BMS sem escala confirmada. A autonomia usa unidades também
   no cartão de energia do painel. A seleção de endereços e o lote de leitura seguem o #29 revisado.
+- A regressão de navegação valida o espelhamento experimental ligado e desligado. O padrão
+  mantém Maps e Waze na central e usa as notificações para desenhar a manobra.

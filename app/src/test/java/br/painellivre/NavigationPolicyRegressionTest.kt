@@ -14,7 +14,7 @@ import org.junit.Test
  * Regressão da navegação que já existia e do guia na central (issue #26).
  *
  * O painel só sobe sozinho em `nav` e `always`. Maps/Waze só vão para o display do painel
- * quando o conteúdo é "navigation" e não há rota nativa. A central guia a rota nativa no
+ * com espelhamento experimental ligado, conteúdo "navigation" e sem rota nativa. A central guia no
  * modo manual, e também quando a projeção não está ativa.
  */
 class NavigationPolicyRegressionTest {
@@ -64,6 +64,11 @@ class NavigationPolicyRegressionTest {
             assertEquals(
                 "pacote ${c.mode}/${c.app}/${c.content}/nativa=${c.native}",
                 c.external,
+                PanelContent.externalPackage(c.content, c.app, c.native, mirrorNavApp = true),
+            )
+            assertEquals(
+                "sem espelhamento ${c.mode}/${c.app}",
+                null,
                 PanelContent.externalPackage(c.content, c.app, c.native),
             )
             assertEquals(

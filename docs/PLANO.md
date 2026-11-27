@@ -704,3 +704,19 @@ As seções de cada issue no plano e as entradas do changelog foram reunidas.
   no cartão de energia do painel. A seleção de endereços e o lote de leitura seguem o #29 revisado.
 - A regressão de navegação valida o espelhamento experimental ligado e desligado. O padrão
   mantém Maps e Waze na central e usa as notificações para desenhar a manobra.
+
+O número 0.5.10 (16) evita a colisão com a prévia 0.5.9 (15) do balão de controles.
+A base desta integração continua sendo a 0.5.8; a correção do balão pertence a outra entrega.
+
+No Android 10 offline, o display virtual passou por Cheio → Simples → Cheio → OFF → Cheio.
+Em Simples/OFF, banner e próxima manobra apareceram em pés. Em Cheio, ficou o resumo.
+A bateria sintética permaneceu em 63% e a autonomia do cartão alternou entre 44 mi e 71 km.
+Em Navegação, a seleção de Casa foi concluída após girar para retrato e a de Trabalho após
+voltar à paisagem. Os dois endereços sintéticos ficaram salvos separadamente.
+
+[Guia em Simples](telas/integracao-guia-simples.png) · [Retorno a Cheio](telas/integracao-guia-cheio.png) ·
+[Casa em retrato](telas/integracao-casa-retrato.png) · [Trabalho em paisagem](telas/integracao-trabalho-paisagem.png)
+
+331 testes JVM sem falhas, `assembleDebug` e `lintRelease` sem erros (76 avisos).
+Busca e mapa online, rotação física, projeção real, telemetria do veículo e custo das consultas
+seguem pendentes.

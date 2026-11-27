@@ -170,6 +170,9 @@ class LauncherActivity : AppCompatActivity() {
         setupPopovers()
         setupDock()
         setupHome()
+        searchCategory = savedInstanceState?.getString(STATE_SEARCH_CATEGORY)?.let { saved ->
+            PlaceCategory.entries.firstOrNull { it.name == saved }
+        }
         setupNavPage()
         setupApps()
 
@@ -237,6 +240,7 @@ class LauncherActivity : AppCompatActivity() {
     private fun consumeRouteSearch() {
         val query = intent.getStringExtra("route_search") ?: return
         intent.removeExtra("route_search")
+        searchCategory = null
         closePopover()
         showPage(PAGE_NAV)
         findViewById<EditText>(R.id.navSearch).setText(query)
@@ -245,6 +249,7 @@ class LauncherActivity : AppCompatActivity() {
     override fun onSaveInstanceState(outState: Bundle) {
         outState.putInt(STATE_PAGE, page)
         outState.putString(STATE_PICK_MODE, pickMode)
+        outState.putString(STATE_SEARCH_CATEGORY, searchCategory?.name)
         super.onSaveInstanceState(outState)
     }
 
@@ -1338,11 +1343,12 @@ class LauncherActivity : AppCompatActivity() {
 
     private fun scheduleSearch(q: String, delayMs: Long) {
         searchJob?.cancel()
-        if (q.isBlank()) { searchCategory = null; renderPlaces(); return }
+        val category = activeCategory(q)
+        if (q.isBlank()) { renderPlaces(); return }
         searchJob = lifecycleScope.launch {
             delay(delayMs)
             findViewById<TextView>(R.id.navListTitle).setText(R.string.results)
-            val outcome = Places.search(q, LocationRepository.location.value, activeCategory(q))
+            val outcome = Places.search(q, LocationRepository.location.value, category)
             val rows = when (outcome.status) {
                 PlaceSearchResult.Status.UNAVAILABLE ->
                     listOf(PlaceRow("error", Place(q, getString(R.string.search_failed), 0.0, 0.0), null))
@@ -1623,6 +1629,7 @@ class LauncherActivity : AppCompatActivity() {
         private const val PAGE_APPS = 2
         private const val STATE_PAGE = "aura_page"
         private const val STATE_PICK_MODE = "aura_pick_mode"
+        private const val STATE_SEARCH_CATEGORY = "aura_search_category"
         private val BR = Locale("pt", "BR")
 
         /** Centro de cada chip na área do carro (680 × 360): perto da peça na vista de cima. */

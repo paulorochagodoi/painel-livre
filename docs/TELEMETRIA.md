@@ -30,8 +30,11 @@ O diagnóstico anterior da issue local contém algumas respostas reais; isso nã
   imprime nada não desloca as outras). Intervalo 5/10/30 s (padrão 10), **só enquanto** a tela inicial ou o
   aviso do painel está visível. **Ajustes → Dados do carro → Ler dados do carro** vem ligada quando a
   preferência está ausente. A migração preserva as escolhas já registradas de leitura e exibição.
-- Se o endereço principal não tem valor, o plano tenta o fid do outro protocolo (CAN ↔ CAN-FD) e, no SOC,
-  `1014/0x44700028` em décimos (0–100 direto, 101–1000 ÷ 10). Porta, trava e tampa não têm alternativa.
+- Na seleção do valor, o fid do outro protocolo (CAN ↔ CAN-FD) pode suprir uma resposta principal
+  indisponível. Porta, trava e tampa não têm alternativa.
+- O endereço de BMS `1014/0x44700028` fica restrito à leitura bruta no debug. Sem SOC válido nos
+  endereços CAN/CAN-FD, a bateria fica indisponível. O endereço de BMS também é rejeitado como
+  override de `soc` ou como resolução do símbolo do SDK.
 - Modo de debug → **Endereços de leitura**: `chave=dispositivo:fid:transação`, só chaves do catálogo e só
   transação 5 ou 7. Ex.: `soc=1014:0x4A505038:7`. Com o debug desligado o texto é ignorado. O log
   (`Telemetria: bateria …`) muda só quando o resumo muda.
@@ -86,7 +89,7 @@ Portas dianteiras: o SealNav troca `0x29400008`/`0x2940000A` quando o carro é d
 
 | Chave | Dado | dev / fid | tx | Unidade | Confiança | Nome |
 |---|---|---|---|---|---|---|
-| `soc` | Bateria (SOC) | 1014 / `0x4A505038` (CAN: 1033543720; se falhar, BMS `0x44700028` em décimos) | 7 (BMS: 5) | % | público + SealNav lê o mesmo | `Statistic.STATISTIC_ELEC_PERCENTAGE` |
+| `soc` | Bateria (SOC) | 1014 / `0x4A505038` (CAN: 1033543720) | 7 | % | público + SealNav lê o mesmo | `Statistic.STATISTIC_ELEC_PERCENTAGE` |
 | `ev_range` | Autonomia elétrica | 1014 / `0x4A50203E` (CAN: 1033203771) | 5 | km | público + SealNav | `Statistic.STATISTIC_ELEC_DRIVING_RANGE` |
 | `fuel_range` | Autonomia a combustível | 1014 / `0x4A504038` | 5 | km | público + SealNav | `Statistic.STATISTIC_FUEL_DRIVING_RANGE` |
 | `fuel_pct` | Combustível | 1014 / `0x4A507040` | 5 | % | público | `Statistic.STATISTIC_FUEL_PERCENTAGE` |
@@ -133,7 +136,21 @@ Setting (estado lido), não id de escrita (`…_SET`).
 alternativos `0x38800010`/`0x38800028`/`0x4B900018`, 1023/`0x12D00020` (SealNav: "power"), 1023/`0x4290000E`
 (respondeu `0xffff` na issue), cinto 1007/`0x2610001B`, porta-malas do painel 1007/`0x26100018`, aviso da
 tampa de carga no painel 1007/`0x3D902022`, tampa de carga do catálogo DL3 (`0x2400003A`, AC `0x4FB00020`,
-DC `0x4FB00018`), cabo de carga "Song Plus" 1009/`0x34400832`, carga do BMS ×10 1014/`0x44700028`.
+DC `0x4FB00018`), cabo de carga "Song Plus" 1009/`0x34400832`, valor bruto da carga do BMS 1014/`0x44700028`.
+
+## Escala do BMS
+
+O catálogo de `b622959` registrou `1014/0x44700028` como hipótese, com o rótulo histórico “×10”
+e saída bruta. O PR #29 (`f544eec`) passou a interpretar 100 como 100% e 101 como 10,1%.
+A issue #16 e os registros passivos locais consultados não trazem pares de valor bruto desse
+endereço e percentual do painel. A escala continua sem confirmação.
+
+## Custo da varredura a verificar
+
+A varredura monta um lote com os endereços principais e alternativos antes de conhecer as respostas.
+Por isso, ainda consulta o outro protocolo mesmo quando o principal retorna um valor válido.
+A prioridade só é aplicada ao selecionar a resposta. Medir a carga no veículo com o dono antes de
+alterar a estratégia de consultas.
 
 ## Referências registradas na etapa anterior
 

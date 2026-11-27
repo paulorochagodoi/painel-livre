@@ -46,7 +46,7 @@ nem código 1 do AutoContainer. A versão do APK continua 0.5.7.
    `adb shell dumpsys display | grep fission` confirma o display 1 (1920×720). O Waze não deve ser
    a activity retomada nesse display (`dumpsys activity activities`).
 
-Validação local desta etapa: suíte JVM 274 testes / 0 falhas antes; 291 / 0 falhas depois.
+Validação local desta etapa: suíte JVM 274 testes / 0 falhas antes; 294 / 0 falhas depois.
 `assembleDebug` gerou `PainelLivre-v0.5.7-debug.apk`. Sem acesso ao carro.
 
 ## Central — issues #7, #3, #4 (2026-10-23, não lançado)

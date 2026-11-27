@@ -29,8 +29,6 @@ object TelemetryCatalog {
         BMS,                // 1 carregando, 2 terminou, 13 pausado
         PERCENT_FLOAT(true),
         PERCENT,
-        /** 0–100 como porcentagem; 101–1000 como décimos (BMS ×10). */
-        PERCENT_TENTHS,
         KM,
         TEMP,               // °C
         TEMP_SET,           // °C ajustado no ar-condicionado
@@ -91,6 +89,7 @@ object TelemetryCatalog {
     private const val CHARGING = 1009
     private const val GEARBOX = 1011
     private const val STATISTIC = 1014
+    private const val BMS_SOC_FID = 0x44700028
     private const val TYRE = 1016
     private const val SETTING = 1023
     private const val INT = Autoservice.TX_GET_INT
@@ -116,8 +115,7 @@ object TelemetryCatalog {
         Signal("charge_h", "Tempo restante (horas)", Group.CHARGE, CHARGING, 0x32300028, INT, Kind.HOURS, C, "Instrument.CHARGING_CHARGE_REST_HOUR_DD"),
         Signal("charge_min", "Tempo restante (minutos)", Group.CHARGE, CHARGING, 0x32300030, INT, Kind.MINUTES, C, "Instrument.CHARGING_CHARGE_REST_MINUTE_DD"),
 
-        Signal("soc", "Bateria", Group.BATTERY, STATISTIC, 0x4A505038, FLOAT, Kind.PERCENT_FLOAT, C, "Statistic.STATISTIC_ELEC_PERCENTAGE", canFid = 1033543720,
-            alternates = listOf(Alternate(STATISTIC, 0x44700028, INT, Kind.PERCENT_TENTHS))),
+        Signal("soc", "Bateria", Group.BATTERY, STATISTIC, 0x4A505038, FLOAT, Kind.PERCENT_FLOAT, C, "Statistic.STATISTIC_ELEC_PERCENTAGE", canFid = 1033543720),
         Signal("ev_range", "Autonomia elétrica", Group.BATTERY, STATISTIC, 0x4A50203E, INT, Kind.KM, C, "Statistic.STATISTIC_ELEC_DRIVING_RANGE", canFid = 1033203771),
         Signal("fuel_range", "Autonomia a combustível", Group.BATTERY, STATISTIC, 0x4A504038, INT, Kind.KM, C, "Statistic.STATISTIC_FUEL_DRIVING_RANGE"),
         Signal("fuel_pct", "Combustível", Group.BATTERY, STATISTIC, 0x4A507040, INT, Kind.PERCENT, C, "Statistic.STATISTIC_FUEL_PERCENTAGE"),
@@ -175,7 +173,7 @@ object TelemetryCatalog {
         Signal("probe_cap_ac", "Tampa de carga AC", Group.PROBE, BODY, 0x4FB00020, INT, Kind.RAW, H, poll = false),
         Signal("probe_cap_dc", "Tampa de carga DC", Group.PROBE, BODY, 0x4FB00018, INT, Kind.RAW, H, poll = false),
         Signal("probe_gun_songplus", "Cabo de carga (Song Plus)", Group.PROBE, CHARGING, 0x34400832, INT, Kind.RAW, H, poll = false),
-        Signal("probe_soc_bms", "Carga do BMS (x10)", Group.PROBE, STATISTIC, 0x44700028, INT, Kind.RAW, H, poll = false),
+        Signal("probe_soc_bms", "Carga do BMS (valor bruto)", Group.PROBE, STATISTIC, BMS_SOC_FID, INT, Kind.RAW, H, poll = false),
     )
 
     val POLLED = SIGNALS.filter { it.poll }
@@ -187,5 +185,11 @@ object TelemetryCatalog {
      * escrita; senão o padrão para o protocolo. Função pura para o teste.
      */
     fun resolveFid(signal: Signal, protocol: Autoservice.Protocol, resolved: Int?): Int =
-        resolved?.takeIf { it != 0 && signal.symbol?.endsWith("_SET") != true } ?: signal.fidFor(protocol)
+        resolved?.takeIf {
+            it != 0 && signal.symbol?.endsWith("_SET") != true && !isUnscaledSocAddress(signal.key, signal.dev, it)
+        } ?: signal.fidFor(protocol)
+
+    /** O endereço experimental não tem escala confirmada e só aparece como bruto no debug. */
+    internal fun isUnscaledSocAddress(key: String, dev: Int, fid: Int): Boolean =
+        key == "soc" && dev == STATISTIC && fid == BMS_SOC_FID
 }

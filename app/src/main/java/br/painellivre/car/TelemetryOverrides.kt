@@ -22,6 +22,7 @@ object TelemetryOverrides {
             if (dev !in Autoservice.DEVICE_RANGE) continue
             val raw = m.groupValues[3]
             val fid = if (raw.startsWith("0x")) raw.substring(2).toLong(16).toInt() else raw.toIntOrNull() ?: continue
+            if (TelemetryCatalog.isUnscaledSocAddress(key, dev, fid)) continue
             val tx = m.groupValues[4].toInt()
             if (tx !in Autoservice.READ_TRANSACTIONS) continue
             out[key] = TelemetryPlan.Override(dev, fid, tx)

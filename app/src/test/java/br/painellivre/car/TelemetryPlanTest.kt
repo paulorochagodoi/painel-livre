@@ -14,40 +14,59 @@ class TelemetryPlanTest {
     private val NO_DATA = "Result: Parcel(00000000 ffffd8e5   '........')"
     private fun word(v: Int) = "Result: Parcel(00000000 %08x   '........')".format(v)
 
-    @Test fun sentinelsStayUnavailableIncludingTenths() {
-        assertNull(TelemetrySnapshot.decode(Kind.PERCENT_TENTHS, -10011))
-        assertNull(TelemetrySnapshot.decode(Kind.PERCENT_TENTHS, 0xFFFF))
-        assertNull(TelemetrySnapshot.decode(Kind.PERCENT_TENTHS, 1001))
-        assertEquals(63.0, TelemetrySnapshot.decode(Kind.PERCENT_TENTHS, 63)!!, 0.0)
-        assertEquals(63.0, TelemetrySnapshot.decode(Kind.PERCENT_TENTHS, 630)!!, 0.0)
-        assertEquals(100.0, TelemetrySnapshot.decode(Kind.PERCENT_TENTHS, 100)!!, 0.0)
-        assertEquals(100.0, TelemetrySnapshot.decode(Kind.PERCENT_TENTHS, 1000)!!, 0.0)
+    @Test fun ambiguousBmsReadingIsExcludedFromThePolledSocPlan() {
+        val soc = TelemetryCatalog.byKey("soc")
+        for (protocol in Autoservice.Protocol.entries) {
+            val plan = TelemetryPlan.probes(listOf(soc), protocol, mapOf("soc" to 0x44700028))
+            assertEquals(soc.fidFor(protocol), plan.first().fid)
+            assertTrue(plan.none { it.fid == 0x44700028 })
+        }
+        val overrides = TelemetryOverrides.parse("soc=1014:0x44700028:5, soc=1014:1148190760:7")
+        assertFalse(overrides.containsKey("soc"))
+        assertFalse(TelemetryOverrides.parse("probe_soc_bms=1014:0x44700028:5").isEmpty())
     }
 
-    @Test fun socFallsBackToBmsTenthsWhenPrimaryIsUnavailable() {
+    @Test fun bmsBoundaryStaysRawInDebugAndDoesNotReplaceValidOrMissingSoc() {
         val soc = TelemetryCatalog.byKey("soc")
-        val plan = TelemetryPlan.probes(listOf(soc), Autoservice.Protocol.UNKNOWN, emptyMap())
-        assertTrue(plan.size >= 2)
-        assertEquals(soc.fid, plan.first().fid)
-        assertTrue(plan.any { it.fid == 0x44700028 && it.kind == Kind.PERCENT_TENTHS && !it.primary })
-        val replies = plan.map { probe ->
-            when (probe.fid) {
-                0x44700028 -> Autoservice.parse(word(630))
-                else -> Autoservice.parse(NO_DATA)
+        val bms = TelemetryCatalog.byKey("probe_soc_bms")
+        val signals = listOf(soc, bms)
+        val plan = TelemetryPlan.probes(signals, Autoservice.Protocol.CANFD, emptyMap())
+        assertFalse(bms.poll)
+        assertEquals(Kind.RAW, plan.single { it.fid == 0x44700028 }.kind)
+        for (raw in listOf(100, 101)) {
+            for (hasPrimary in listOf(false, true)) {
+                val replies = plan.map {
+                    Autoservice.parse(when {
+                        it.key == bms.key -> word(raw)
+                        it.primary && hasPrimary -> word(43f.toRawBits())
+                        else -> NO_DATA
+                    })
+                }
+                val readings = TelemetryPlan.assemble(signals, plan, replies)
+                assertEquals(raw.toDouble(), readings.getValue(bms.key).value)
+                val reading = readings.getValue(soc.key)
+                assertEquals(if (hasPrimary) 43.0 else null, reading.value)
+                assertEquals(soc.fid, reading.fid)
+                assertFalse(reading.alternate)
             }
         }
-        val reading = TelemetryPlan.assemble(listOf(soc), plan, replies).getValue("soc")
-        assertEquals(63.0, reading.value!!, 0.0)
+    }
+
+    @Test fun canSocRemainsAnAlternateWhenCanFdIsUnavailable() {
+        val soc = TelemetryCatalog.byKey("soc")
+        val plan = TelemetryPlan.probes(listOf(soc), Autoservice.Protocol.CANFD, emptyMap())
+        val replies = plan.map { Autoservice.parse(if (it.primary) NO_DATA else word(43f.toRawBits())) }
+        val reading = TelemetryPlan.assemble(listOf(soc), plan, replies).getValue(soc.key)
+        assertEquals(43.0, reading.value!!, 0.0)
+        assertEquals(soc.canFid, reading.fid)
         assertTrue(reading.alternate)
-        assertTrue(reading.debugLine().contains("endereço alternativo"))
-        assertTrue(reading.debugLine().contains("0x44700028"))
     }
 
     @Test fun primaryWinsWhenItHasAValue() {
         val soc = TelemetryCatalog.byKey("soc")
         val plan = TelemetryPlan.probes(listOf(soc), Autoservice.Protocol.CANFD, emptyMap())
-        val replies = plan.map { Autoservice.parse(if (it.primary) word(0x422c0000) else word(10)) }
-        val reading = TelemetryPlan.assemble(listOf(soc), plan, replies).getValue("soc")
+        val replies = plan.map { Autoservice.parse(word(if (it.primary) 43f.toRawBits() else 16f.toRawBits())) }
+        val reading = TelemetryPlan.assemble(listOf(soc), plan, replies).getValue(soc.key)
         assertEquals(43.0, reading.value!!, 0.0)
         assertFalse(reading.alternate)
     }

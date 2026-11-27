@@ -118,7 +118,6 @@ data class TelemetrySnapshot(
                 Kind.GUN -> v in 1..5
                 Kind.BMS -> v in 0..255
                 Kind.PERCENT -> v in 0..100
-                Kind.PERCENT_TENTHS -> v in 0..1000
                 Kind.KM -> v in 0..3000
                 Kind.TEMP -> v in -40..120
                 Kind.TEMP_SET -> v in 14..36
@@ -132,8 +131,7 @@ data class TelemetrySnapshot(
                 Kind.RAW -> true
                 Kind.PERCENT_FLOAT, Kind.KW_FLOAT, Kind.VOLT_FLOAT -> false
             }
-            if (!ok) return null
-            return if (kind == Kind.PERCENT_TENTHS && v > 100) v / 10.0 else v.toDouble()
+            return if (ok) v.toDouble() else null
         }
 
         fun reading(
@@ -161,7 +159,7 @@ object TelemetryText {
         Kind.LOCK -> if (v == 2.0) "trancado" else "destrancado"
         Kind.GUN -> when (v.toInt()) { 1 -> "sem cabo"; 2 -> "cabo AC"; 3 -> "cabo DC"; 4 -> "cabo AC+DC"; else -> "V2L" }
         Kind.BMS -> when (v.toInt()) { 1 -> "carregando"; 2 -> "carga completa"; 13 -> "pausada"; else -> "estado ${v.toInt()}" }
-        Kind.PERCENT_FLOAT, Kind.PERCENT, Kind.PERCENT_TENTHS -> "${v.toInt()} %"
+        Kind.PERCENT_FLOAT, Kind.PERCENT -> "${v.toInt()} %"
         Kind.KM -> Units.distanceKm(v, units)
         Kind.TEMP, Kind.TEMP_SET -> Units.temperature(v, units, whole = true)
         Kind.KPA -> Units.pressureKpa(v, units)

@@ -1,10 +1,9 @@
 package br.painellivre.car
 
 /**
- * **Kotlin puro.** Uma varredura da telemetria: o endereço principal de cada sinal e, se ele não
- * tiver valor, um endereço alternativo já documentado (outro protocolo, ou o SOC do BMS em
- * décimos). Um override de debug substitui só o principal e não mistura os alternativos, para o
- * Paulo ver exatamente o endereço que pediu.
+ * **Kotlin puro.** Uma varredura inclui o endereço principal e os alternativos documentados.
+ * Na seleção da resposta, o principal tem prioridade. Um override de debug substitui só
+ * o principal e não mistura os alternativos.
  *
  * Porta, trava e tampa não têm alternativa: um 0/1 de outro registrador viraria "aberta".
  */

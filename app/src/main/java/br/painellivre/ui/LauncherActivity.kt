@@ -1171,12 +1171,15 @@ class LauncherActivity : AppCompatActivity() {
             maneuver = nav.maneuver
             roundaboutExit = nav.roundaboutExit
         }
-        findViewById<TextView>(R.id.navGuideDistance).text = nav.distanceText ?: nav.instruction
+        val units = prefs.units
+        val distance = Units.navDistance(nav.distanceMeters, nav.distanceText, units)
+        val remaining = Units.navDistance(nav.remainingMeters, nav.remainingDistanceText, units)
+        findViewById<TextView>(R.id.navGuideDistance).text = distance ?: nav.instruction
         findViewById<TextView>(R.id.navGuideStreet).text = nav.street ?: nav.instruction
-        val eta = listOfNotNull(nav.etaClock?.let { getString(R.string.arrival, it) }, nav.remainingDistanceText).joinToString(" · ")
+        val eta = listOfNotNull(nav.etaClock?.let { getString(R.string.arrival, it) }, remaining).joinToString(" · ")
         findViewById<TextView>(R.id.navGuideEta).text = eta
         val next = if (nav.maneuver == Maneuver.UNKNOWN) emptyList() else lastProgress?.upcoming.orEmpty()
-        val line = CentralGuide.nextLine(next)
+        val line = CentralGuide.nextLine(next, units)
         findViewById<TextView>(R.id.navGuideNext).apply {
             text = if (line.isBlank()) "" else getString(R.string.guide_next, line)
             visibility = if (line.isBlank()) View.GONE else View.VISIBLE

@@ -202,13 +202,13 @@ object TelemetryText {
      * Cartão do painel: aviso (porta, tampa, carga) ou, sem aviso, a linha de energia
      * (bateria, alcance, tanque). O boolean diz se a borda é de alerta.
      */
-    fun cluster(s: TelemetrySnapshot): Pair<String, Boolean>? {
+    fun cluster(s: TelemetrySnapshot, units: Units.Choice = Units.Choice.DEFAULT): Pair<String, Boolean>? {
         panel(s)?.let { return it to true }
         if (s.status != TelemetrySnapshot.Status.OK) return null
         val energy = listOfNotNull(
             s.socPercent?.let { "${it.toInt()}%" },
-            s.evRangeKm?.let { "$it km elétricos" },
-            s.fuelRangeKm?.let { "$it km combustível" },
+            s.evRangeKm?.let { "${Units.distanceKm(it.toDouble(), units)} elétricos" },
+            s.fuelRangeKm?.let { "${Units.distanceKm(it.toDouble(), units)} combustível" },
             s.value("fuel_pct")?.let { "tanque ${it.toInt()}%" },
         )
         if (energy.isEmpty()) return null

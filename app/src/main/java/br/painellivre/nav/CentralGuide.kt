@@ -1,7 +1,7 @@
 package br.painellivre.nav
 
 import br.painellivre.nav.native.GuideCue
-import br.painellivre.nav.native.RouteTracker
+import br.painellivre.units.Units
 
 /**
  * O que a central mostra durante uma rota, sem Android.
@@ -44,8 +44,9 @@ object CentralGuide {
     }
 
     /** Uma linha com as manobras depois da atual, para o banner da central. */
-    fun nextLine(cues: List<GuideCue>): String = cues.joinToString("  ·  ") { cue ->
-        val where = cue.street.ifBlank { cue.instruction }
-        "${RouteTracker.meters(cue.meters)} $where"
-    }
+    fun nextLine(cues: List<GuideCue>, units: Units.Choice = Units.Choice.DEFAULT): String =
+        cues.joinToString("  ·  ") { cue ->
+            val where = cue.street.ifBlank { cue.instruction }
+            listOfNotNull(Units.navDistance(cue.meters, null, units), where).joinToString(" ")
+        }
 }

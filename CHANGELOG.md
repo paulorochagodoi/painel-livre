@@ -1,8 +1,16 @@
 # Histórico de versões
 
-## Não lançado — issues #6, #16 e #24 (sem mudança de versão)
+Os APKs de release são assinados com a chave local do projeto (`CN=Painel Livre, O=Uso pessoal, C=BR`,
+certificado SHA-256 `7290204a…13d9`) e instalam um por cima do outro. Eles não ficam no repositório.
+A v0.4.1 foi a primeira instalada e testada no carro (23/10/2026); as demais validações foram no emulador (`docs/AMBIENTE.md`).
 
-Ainda `versionName` 0.5.7 / `versionCode` 13. Não mesclar sem o Paulo conferir no carro.
+## 0.5.9 (versionCode 15) — integração local para teste
+
+Integra unidades, guia e busca da central, e telemetria somente leitura sobre a prévia 0.5.8.
+O banner, as próximas manobras e a autonomia do painel seguem a unidade escolhida. As notas
+abaixo preservam os resultados individuais de cada PR.
+
+### Telemetria e manobras no painel (issues #6, #16 e #24)
 
 - **Telemetria só leitura** pelo `autoservice` (transações 5 e 7), o mesmo canal do `sendInfo`.
   Bateria, tanque, alcance e portas entram no cartão da central e, sem alerta, numa linha no painel.
@@ -23,9 +31,7 @@ Ainda `versionName` 0.5.7 / `versionCode` 13. Não mesclar sem o Paulo conferir 
 - Testes JVM: 274 passando antes da mudança; 294 passando depois (0 falhas nos dois). APK debug
   `PainelLivre-v0.5.7-debug.apk` compilado. Sem teste no carro.
 
-## Não lançado — navegação na central sem painel e busca de lugares perto (issue #26)
-
-Sem mudança de `versionCode`/`versionName` (continua 0.5.7 / 13). Nada de API paga, chave ou billing.
+### Guia na central e busca de lugares perto (issue #26)
 
 - **Guia na central** quando a rota é nativa e o mapa não está no painel (`cluster_mode=manual`, ou a projeção não subiu): a página de navegação abre com a manobra em destaque (seta, distância, rua, chegada e as duas manobras seguintes), o mapa segue o carro com o rumo para cima e a linha da rota. Arrastar o mapa pausa o acompanhamento; Centralizar volta a seguir.
 - **Home**: o atalho Navegação continua mostrando a próxima manobra no lugar de Casa/Trabalho. Com o guia na central, o toque abre o mapa. Com o painel projetando (`nav`/`always`), o toque continua abrindo a janela.
@@ -34,15 +40,7 @@ Sem mudança de `versionCode`/`versionName` (continua 0.5.7 / 13). Nada de API p
 - **Regressão JVM** (esta máquina, JDK 17, SDK 34): antes da mudança, **274 testes, 0 falhas, 0 erros**. Depois, **297 testes, 0 falhas, 0 erros**. Os 274 de antes continuam na lista; os 23 novos cobrem modo do painel × app (native/maps/waze), guia na central, e a busca (viés, distância, categoria, falha, tentativa sem bbox, encaixe de outro provedor).
 - Validação: `./gradlew testDebugUnitTest` e `assembleDebug`. Sem teste no carro e sem emulador (`/dev/kvm` não está neste ambiente).
 
-
-
-Os APKs de release são assinados com a chave local do projeto (`CN=Painel Livre, O=Uso pessoal, C=BR`,
-certificado SHA-256 `7290204a…13d9`) e instalam um por cima do outro. Eles não ficam no repositório.
-A v0.4.1 foi a primeira instalada e testada no carro (23/10/2026); as demais validações foram no emulador (`docs/AMBIENTE.md`).
-
-## Não lançado — unidades na interface (issue #25)
-
-Sem mudança de `versionCode`/`versionName` (o release fica com o Paulo).
+### Unidades na interface (issue #25)
 
 - **Ajustes → Unidades:** distância da rota e da autonomia (km/mi), manobra curta (m/ft),
   velocidade (km/h/mph), pressão dos pneus (bar/psi/kPa), temperatura (°C/°F), consumo elétrico

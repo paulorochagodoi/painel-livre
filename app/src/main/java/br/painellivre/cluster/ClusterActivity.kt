@@ -30,7 +30,6 @@ import androidx.preference.PreferenceManager
 import br.painellivre.location.LocationRepository
 import br.painellivre.nav.NavRepository
 import br.painellivre.nav.NavState
-import br.painellivre.units.Units
 import br.painellivre.R
 import br.painellivre.nav.MapLook
 import br.painellivre.nav.MapStyler
@@ -281,7 +280,10 @@ open class ClusterActivity : ComponentActivity() {
         if (::overlay.isInitialized) applySizes()
         if (key == Prefs.KEY_MAP_STYLE || key == Prefs.KEY_THEME) applyTheme(force = true)
         // A unidade muda com a tela de Ajustes aberta na central; o painel continua no ar.
-        if (key != null && key.startsWith("unit_") && ::distanceText.isInitialized) render(NavRepository.state.value)
+        if (key != null && key.startsWith("unit_") && ::distanceText.isInitialized) {
+            render(NavRepository.state.value)
+            if (prefs.telemetryEnabled && prefs.telemetryPanel) renderTelemetry(VehicleTelemetry.state.value)
+        }
         postFrame()
     }
 
@@ -532,7 +534,7 @@ open class ClusterActivity : ComponentActivity() {
     }
 
     private fun renderTelemetry(t: TelemetrySnapshot?) {
-        val line = t?.takeIf { it.status == TelemetrySnapshot.Status.OK }?.let(TelemetryText::cluster)
+        val line = t?.let { TelemetryText.cluster(it, prefs.units) }
         telemetryAlert = line?.second == true
         val text = line?.first
         telemetryCard.visibility = if (text == null) View.GONE else View.VISIBLE
@@ -545,7 +547,7 @@ open class ClusterActivity : ComponentActivity() {
     private fun ViewGroup.children() = (0 until childCount).map { getChildAt(it) }
 
     private fun render(s: NavState) {
-        val card = ClusterCue.from(s)
+        val card = ClusterCue.from(s, prefs.units)
         if (!card.visible) {
             tbtCard.visibility = View.GONE
             etaCard.visibility = View.GONE

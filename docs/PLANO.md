@@ -689,3 +689,16 @@ Checklist no carro (pelo dono; sem acesso do agente):
 Validação nesta máquina, antes de qualquer edição: **274 testes JVM, 0 falhas**. Depois:
 **292 testes JVM, 0 falhas** (os 274 anteriores seguem passando; 18 novos) e `assembleDebug`.
 Sem emulador e sem teste no carro. `versionCode` permanece 13.
+
+## Integração local 0.5.9
+
+Base `v0.5.8-teste` (issue #32). Os commits de #30, #31 e #29 foram aplicados nessa ordem.
+As seções de cada issue no plano e as entradas do changelog foram reunidas.
+
+- `NativeRoute`: `RouteProgress` mantém próximas manobras e oculta os metros da manobra antiga
+  durante o recálculo. O resultado de busca mantém conversão e omite distância em mensagens de erro.
+- `ClusterActivity` e `ClusterCue`: mantêm fonte, instrução e seta da notificação, com a unidade
+  de manobra e distância restante escolhidas. O banner e as próximas manobras usam o mesmo conversor.
+- `TelemetrySnapshot` e `Prefs`: preservam as preferências de unidades e de telemetria, os
+  formatadores e a exclusão do endereço BMS sem escala confirmada. A autonomia usa unidades também
+  no cartão de energia do painel. A seleção de endereços e o lote de leitura seguem o #29 revisado.

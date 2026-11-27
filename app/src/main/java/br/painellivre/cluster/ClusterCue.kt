@@ -3,6 +3,7 @@ package br.painellivre.cluster
 import br.painellivre.nav.Maneuver
 import br.painellivre.nav.NavState
 import br.painellivre.nav.ParsedNav
+import br.painellivre.units.Units
 import java.util.Locale
 
 /**
@@ -29,23 +30,25 @@ object ClusterCue {
         val simulated: Boolean,
     )
 
-    fun from(state: NavState): Card {
+    fun from(state: NavState, units: Units.Choice = Units.Choice.DEFAULT): Card {
         val nav = state.nav
         if (!state.active || nav == null) return HIDDEN
         val street = nav.street
         val instruction = if (street != null) shortInstruction(nav) else ""
-        val showEta = nav.etaClock != null || nav.remainingSeconds != null || nav.remainingDistanceText != null
+        val distance = Units.navDistance(nav.distanceMeters, nav.distanceText, units)
+        val remaining = Units.navDistance(nav.remainingMeters, nav.remainingDistanceText, units)
+        val showEta = nav.etaClock != null || nav.remainingSeconds != null || remaining != null
         return Card(
             visible = true,
             source = state.sourceLabel,
-            distance = nav.distanceText ?: "",
+            distance = distance.orEmpty(),
             instruction = instruction,
             street = street ?: nav.instruction,
-            showDistance = !nav.distanceText.isNullOrEmpty(),
+            showDistance = distance != null,
             showInstruction = instruction.isNotEmpty(),
             etaClock = nav.etaClock ?: "—",
             etaTime = nav.remainingSeconds?.let(::formatDuration) ?: "—",
-            etaDistance = nav.remainingDistanceText ?: "—",
+            etaDistance = remaining ?: "—",
             showEta = showEta,
             maneuver = nav.maneuver,
             roundaboutExit = nav.roundaboutExit,

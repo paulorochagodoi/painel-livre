@@ -742,3 +742,6 @@ endereço antigo salvo.
 [Clima em paisagem](telas/integracao-controles-clima-paisagem.png) ·
 [Clima em retrato](telas/integracao-controles-clima-retrato.png) ·
 [Mídia em paisagem](telas/integracao-controles-midia-paisagem.png)
+
+A revisão passou 344 testes JVM, `assembleDebug`, `assembleRelease` e `lintRelease`
+(0 erros, 76 avisos). O APK foi verificado com o certificado da prévia 0.5.8.

@@ -16,6 +16,7 @@ import br.painellivre.BuildConfig
 import br.painellivre.R
 import br.painellivre.adb.SelfAdb
 import br.painellivre.adb.SystemSetup
+import br.painellivre.car.CarCommandRuntime
 import br.painellivre.car.VehicleData
 import br.painellivre.cluster.ClusterActivity
 import br.painellivre.cluster.ClusterController
@@ -69,15 +70,27 @@ class DiagnosticsActivity : AppCompatActivity() {
             val settings = br.painellivre.util.Prefs(this)
             val specs = br.painellivre.car.CarCommands.CATALOG
             val prefs = androidx.preference.PreferenceManager.getDefaultSharedPreferences(this)
+            val available = specs.map {
+                it.confirmed && (it.key.startsWith("media_") ||
+                    (settings.telemetryEnabled && CarCommandRuntime.canReadBack(it.key)))
+            }
             androidx.appcompat.app.AlertDialog.Builder(this)
                 .setTitle("Um comando por vez · chave geral em Ajustes")
-                .setMultiChoiceItems(specs.map { it.label + if (it.confirmed) "" else " · não confirmado" }.toTypedArray(),
-                    specs.map { settings.carCommandAllowed(it.key) }.toBooleanArray()) { dialog, index, checked ->
-                    val spec = specs[index]
-                    prefs.edit().putBoolean("car_command_${spec.key}", checked && spec.confirmed).apply()
-                    if (checked && !spec.confirmed) {
+                .setMultiChoiceItems(specs.mapIndexed { index, spec ->
+                    spec.label + when {
+                        !spec.confirmed -> " · não confirmado"
+                        !available[index] -> " · releitura indisponível"
+                        else -> ""
+                    }
+                }.toTypedArray(),
+                    specs.mapIndexed { index, spec ->
+                        available[index] && settings.carCommandAllowed(spec.key)
+                    }.toBooleanArray()) { dialog, index, checked ->
+                    if (available[index]) {
+                        prefs.edit().putBoolean("car_command_${specs[index].key}", checked).apply()
+                    } else {
                         (dialog as androidx.appcompat.app.AlertDialog).listView.setItemChecked(index, false)
-                        Toast.makeText(this, "Bloqueado até confirmar o comando", Toast.LENGTH_LONG).show()
+                        Toast.makeText(this, R.string.car_control_unavailable, Toast.LENGTH_LONG).show()
                     }
                 }.setPositiveButton("Fechar", null).show()
         }

@@ -97,7 +97,7 @@ object VehicleTelemetry {
 
     /** Sinais sem getter nomeado conhecido ficam indisponíveis sem consultar o veículo. */
     suspend fun sweep(ctx: Context, signals: List<TelemetryCatalog.Signal>): TelemetrySnapshot = withContext(Dispatchers.IO) {
-        val supported = signals.filter { it.key in SDK_TELEMETRY_KEYS }
+        val supported = signals.filter { hasNamedGetter(it.key) }
         val data = if (supported.isEmpty()) null else VehicleData.read(ctx)
         sdkSnapshot(supported, data, System.currentTimeMillis())
     }
@@ -139,6 +139,8 @@ object VehicleTelemetry {
         val readings = adjusted.mapValues { (k, r) -> TelemetryCatalog.byKey(k).let { TelemetrySnapshot.reading(it, it.fid, r) } }
         return TelemetrySnapshot(TelemetrySnapshot.Status.OK, "SIMULAÇÃO dos dados do carro", readings, System.currentTimeMillis())
     }
+
+    internal fun hasNamedGetter(key: String): Boolean = key in SDK_TELEMETRY_KEYS
 
     private val SDK_TELEMETRY_KEYS = setOf("soc", "ev_range", "fuel_pct", "fuel_range")
 

@@ -1,5 +1,15 @@
 # Comandos ao carro — interface Aura
 
+
+## Integração local 0.5.10
+
+O executor exige estado válido e caminho de releitura permitido antes dos comandos físicos.
+Os getters disponíveis nesta integração só cobrem a telemetria de energia e autonomia.
+Climatização, bancos e porta-malas ficam indisponíveis. A interface de climatização mostra
+valores medidos quando disponíveis, e o Diagnóstico identifica comandos sem releitura.
+A mídia Android e a trava de marcha P funcionam como antes. Os registros abaixo documentam
+rodadas anteriores.
+
 2026-10-24, v0.5.4. A decisão do Paulo autoriza enviar diretamente ao tocar no valor, sem
 diálogo adicional de confirmação. Chave geral e funções com evidência vêm ligadas por padrão. **Nenhuma escrita foi executada no carro nesta rodada.**
 Confirmação no código de referência não significa confirmação na firmware do Song Plus do dono.

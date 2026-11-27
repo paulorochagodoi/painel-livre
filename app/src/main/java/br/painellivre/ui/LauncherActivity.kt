@@ -43,6 +43,8 @@ import androidx.recyclerview.widget.RecyclerView
 import br.painellivre.R
 import br.painellivre.adb.SelfAdb
 import br.painellivre.adb.SystemSetup
+import br.painellivre.car.CarCommandRuntime
+import br.painellivre.car.CarCommands
 import br.painellivre.car.TelemetryCatalog
 import br.painellivre.car.TelemetrySnapshot
 import br.painellivre.car.TelemetryText
@@ -484,7 +486,12 @@ class LauncherActivity : AppCompatActivity() {
                 tag = when (chip.level) { CarReadouts.Level.WARN -> "a_warn"; CarReadouts.Level.ACCENT -> "a_accent"; CarReadouts.Level.UNKNOWN -> "a_muted"; else -> "a_ink" }
             }
             v.contentDescription = "${chip.label}: ${chip.value}"
-            if (chip.id == "trunk") v.setOnClickListener { toggleTrunk() }
+            if (chip.id == "trunk") {
+                val available = commandState("trunk") != null
+                v.isEnabled = available
+                if (available) v.setOnClickListener { toggleTrunk() }
+                else v.contentDescription = "${v.contentDescription}. ${getString(R.string.car_control_unavailable)}"
+            }
             painter.apply(v)
             box.addView(v)
         }
@@ -591,22 +598,24 @@ class LauncherActivity : AppCompatActivity() {
         clim.findViewById<View>(R.id.seatPassenger).findViewById<TextView>(R.id.seatLabel).setText(R.string.seat_passenger)
         clim.findViewById<LevelBars>(R.id.popClimateFan).apply { count = 7; rising = true }
 
-        // Temperatura sobe/desce um grau por toque nos botões −/+ do cartão; o resto é toque único,
-        // sem diálogo (issue #20; a lista de 15 valores saiu num achado extra do teste de 29/10).
+        fun bind(view: View, key: String, action: () -> Unit) {
+            climateControls[view] = key
+            view.setOnClickListener { action() }
+        }
         listOf(R.id.popClimateDriver to "ac_temp_driver", R.id.popClimatePassenger to "ac_temp_pass").forEach { (id, key) ->
             val card = clim.findViewById<View>(id)
-            card.findViewById<View>(R.id.tempDown).setOnClickListener { stepTemp(key, up = false) }
-            card.findViewById<View>(R.id.tempUp).setOnClickListener { stepTemp(key, up = true) }
+            bind(card.findViewById(R.id.tempDown), key) { stepTemp(key, up = false) }
+            bind(card.findViewById(R.id.tempUp), key) { stepTemp(key, up = true) }
         }
         mapOf(R.id.modeAuto to "ac_auto", R.id.modeAc to "ac_compressor", R.id.modeRecirc to "ac_recirc", R.id.modeDefrost to "ac_defrost")
-            .forEach { (id, key) -> clim.findViewById<View>(id).setOnClickListener { toggleClimate(key) } }
-        clim.findViewById<View>(R.id.fanDown).setOnClickListener { stepFan(up = false) }
-        clim.findViewById<View>(R.id.fanUp).setOnClickListener { stepFan(up = true) }
-        clim.findViewById<TextView>(R.id.popClimateState).text = "Ligar / desligar"
-        clim.findViewById<View>(R.id.popClimateState).setOnClickListener { toggleClimate("ac_on") }
+            .forEach { (id, key) -> bind(clim.findViewById(id), key) { toggleClimate(key) } }
+        bind(clim.findViewById(R.id.fanDown), "ac_fan") { stepFan(up = false) }
+        bind(clim.findViewById(R.id.fanUp), "ac_fan") { stepFan(up = true) }
+        bind(clim.findViewById(R.id.popClimateState), "ac_on") { toggleClimate("ac_on") }
         listOf(R.id.seatDriver to "driver", R.id.seatPassenger to "pass").forEach { (id, side) ->
-            clim.findViewById<View>(id).findViewById<View>(R.id.seatHeat).setOnClickListener { toggleSeat("seat_heat_$side") }
-            clim.findViewById<View>(id).findViewById<View>(R.id.seatVent).setOnClickListener { toggleSeat("seat_vent_$side") }
+            val seat = clim.findViewById<View>(id)
+            bind(seat.findViewById(R.id.seatHeat), "seat_heat_$side") { toggleSeat("seat_heat_$side") }
+            bind(seat.findViewById(R.id.seatVent), "seat_vent_$side") { toggleSeat("seat_vent_$side") }
         }
         val media = popViews.getValue(PopoverState.Id.MEDIA)
         media.findViewById<View>(R.id.popMediaClose).setOnClickListener { closePopover() }
@@ -847,59 +856,35 @@ class LauncherActivity : AppCompatActivity() {
 
     private fun renderClimate() {
         val c = CarReadouts.climate(lastTelemetry)
-        // UI otimista: solta o valor que estávamos mostrando "na marra" assim que a telemetria
-        // real chegar no mesmo valor (pedido do Paulo, 29/10 à tarde: comandos instantâneos).
-        optimisticClimate.entries.removeAll { (key, value) -> realClimateValue(c, key) == value }
-        fun ov(key: String, real: Double?): Double? = optimisticClimate[key] ?: real
-        val shown = CarReadouts.Climate(
-            driverC = ov("ac_temp_driver", c?.driverC),
-            passengerC = ov("ac_temp_pass", c?.passengerC),
-            fan = ov("ac_fan", c?.fan?.toDouble())?.toInt(),
-            insideC = c?.insideC,
-            outsideC = c?.outsideC,
-            auto = ov("ac_auto", realClimateValue(c, "ac_auto"))?.let { it == 1.0 },
-            ac = ov("ac_compressor", realClimateValue(c, "ac_compressor"))?.let { it == 1.0 },
-            recirc = ov("ac_recirc", realClimateValue(c, "ac_recirc"))?.let { it == 1.0 },
-            defrost = ov("ac_defrost", realClimateValue(c, "ac_defrost"))?.let { it == 1.0 },
-            on = ov("ac_on", realClimateValue(c, "ac_on"))?.let { it == 1.0 },
-            driverSeat = CarReadouts.Seat(
-                ov("seat_heat_driver", c?.driverSeat?.heat?.toDouble())?.toInt(),
-                ov("seat_vent_driver", c?.driverSeat?.vent?.toDouble())?.toInt(),
-            ),
-            passengerSeat = CarReadouts.Seat(
-                ov("seat_heat_pass", c?.passengerSeat?.heat?.toDouble())?.toInt(),
-                ov("seat_vent_pass", c?.passengerSeat?.vent?.toDouble())?.toInt(),
-            ),
-        )
         // Atalho
         val big = findViewById<TextView>(R.id.tileClimateBig)
         val units = prefs.units
-        if (shown.driverC != null) {
-            big.text = AuraFormat.temp(shown.driverC, units); big.textSize = 30f
-            findViewById<TextView>(R.id.tileClimateSmall).text = shown.passengerC?.let { getString(R.string.climate_pass_short, AuraFormat.temp(it, units)) } ?: ""
+        if (c?.driverC != null) {
+            big.text = AuraFormat.temp(c.driverC, units); big.textSize = 30f
+            findViewById<TextView>(R.id.tileClimateSmall).text = c.passengerC?.let { getString(R.string.climate_pass_short, AuraFormat.temp(it, units)) } ?: ""
         } else {
             big.setText(R.string.no_data); big.textSize = 22f
             findViewById<TextView>(R.id.tileClimateSmall).text = ""
         }
-        findViewById<TextView>(R.id.tileClimateSub).text = shown.tileLine ?: if (c == null) carDataHint(short = true) else getString(R.string.read_only)
+        findViewById<TextView>(R.id.tileClimateSub).text = c?.tileLine ?: if (c == null) carDataHint(short = true) else getString(R.string.read_only)
         // Dock e barra de status
-        findViewById<TextView>(R.id.dockTempDriverValue)?.text = AuraFormat.temp(shown.driverC, units)
-        findViewById<TextView>(R.id.dockTempPassengerValue)?.text = AuraFormat.temp(shown.passengerC, units)
-        findViewById<View>(R.id.statusClimate).visibility = if (shown.driverC == null) View.GONE else View.VISIBLE
-        findViewById<TextView>(R.id.statusClimateText).text = AuraFormat.temp(shown.driverC, units)
+        findViewById<TextView>(R.id.dockTempDriverValue)?.text = AuraFormat.temp(c?.driverC, units)
+        findViewById<TextView>(R.id.dockTempPassengerValue)?.text = AuraFormat.temp(c?.passengerC, units)
+        findViewById<View>(R.id.statusClimate).visibility = if (c?.driverC == null) View.GONE else View.VISIBLE
+        findViewById<TextView>(R.id.statusClimateText).text = AuraFormat.temp(c?.driverC, units)
         // Janela
         val pop = popViews.getValue(PopoverState.Id.CLIMATE)
         pop.findViewById<View>(R.id.popClimateEmpty).visibility = if (c == null) View.VISIBLE else View.GONE
         pop.findViewById<TextView>(R.id.popClimateEmpty).text = carDataHint()
         pop.findViewById<View>(R.id.popClimateBody).visibility = View.VISIBLE
-        pop.findViewById<View>(R.id.popClimateDriver).findViewById<TextView>(R.id.tempValue).text = AuraFormat.temp(shown.driverC, units)
-        pop.findViewById<View>(R.id.popClimatePassenger).findViewById<TextView>(R.id.tempValue).text = AuraFormat.temp(shown.passengerC, units)
+        pop.findViewById<View>(R.id.popClimateDriver).findViewById<TextView>(R.id.tempValue).text = AuraFormat.temp(c?.driverC, units)
+        pop.findViewById<View>(R.id.popClimatePassenger).findViewById<TextView>(R.id.tempValue).text = AuraFormat.temp(c?.passengerC, units)
         pop.findViewById<TextView>(R.id.popClimateFanLabel).text =
-            if (shown.fan != null) getString(R.string.fan_level, shown.fan) else getString(R.string.fan_unknown)
-        pop.findViewById<LevelBars>(R.id.popClimateFan).level = shown.fan ?: 0
+            if (c?.fan != null) getString(R.string.fan_level, c.fan) else getString(R.string.fan_unknown)
+        pop.findViewById<LevelBars>(R.id.popClimateFan).level = c?.fan ?: 0
         pop.findViewById<TextView>(R.id.popClimateAir).apply {
-            text = listOfNotNull(shown.insideC?.let { getString(R.string.temp_inside, AuraFormat.tempWhole(it, units)) },
-                shown.outsideC?.let { getString(R.string.temp_outside, AuraFormat.tempWhole(it, units)) }).joinToString(" · ")
+            text = listOfNotNull(c?.insideC?.let { getString(R.string.temp_inside, AuraFormat.tempWhole(it, units)) },
+                c?.outsideC?.let { getString(R.string.temp_outside, AuraFormat.tempWhole(it, units)) }).joinToString(" · ")
             visibility = if (text.isNullOrEmpty()) View.GONE else View.VISIBLE
         }
         fun mode(id: Int, on: Boolean?) = pop.findViewById<View>(id).apply {
@@ -910,7 +895,7 @@ class LauncherActivity : AppCompatActivity() {
             findViewById<TextView>(R.id.modeLabel).let { it.tag = if (on == true) "a_accent" else "a_muted"; contentDescription = "${it.text}: ${if (on == null) getString(R.string.no_data) else getString(if (on) R.string.state_on else R.string.state_off)}" }
             painter.apply(this)
         }
-        mode(R.id.modeAuto, shown.auto); mode(R.id.modeAc, shown.ac); mode(R.id.modeRecirc, shown.recirc); mode(R.id.modeDefrost, shown.defrost)
+        mode(R.id.modeAuto, c?.auto); mode(R.id.modeAc, c?.ac); mode(R.id.modeRecirc, c?.recirc); mode(R.id.modeDefrost, c?.defrost)
         pop.findViewById<View>(R.id.popClimateModes).visibility = View.VISIBLE
         fun seat(id: Int, s: CarReadouts.Seat) = pop.findViewById<View>(id).apply {
             fun part(box: Int, icon: Int, bars: Int, level: Int?, onTag: String, iconTag: String, color: Int, name: Int) {
@@ -925,9 +910,19 @@ class LauncherActivity : AppCompatActivity() {
             part(R.id.seatVent, R.id.seatVentIcon, R.id.seatVentLevel, s.vent, "a_cool_on", "a_icon_cool", colors.cool, R.string.seat_vent)
             painter.apply(this)
         }
-        seat(R.id.seatDriver, shown.driverSeat); seat(R.id.seatPassenger, shown.passengerSeat)
+        val unavailableSeat = CarReadouts.Seat(null, null)
+        seat(R.id.seatDriver, c?.driverSeat ?: unavailableSeat)
+        seat(R.id.seatPassenger, c?.passengerSeat ?: unavailableSeat)
         pop.findViewById<View>(R.id.popClimateSeats).visibility =
-            if (listOf(shown.driverSeat.heat, shown.driverSeat.vent, shown.passengerSeat.heat, shown.passengerSeat.vent).all { it == null }) View.GONE else View.VISIBLE
+            if (listOf(c?.driverSeat?.heat, c?.driverSeat?.vent, c?.passengerSeat?.heat, c?.passengerSeat?.vent).all { it == null }) View.GONE else View.VISIBLE
+        climateControls.forEach { (view, key) ->
+            view.isEnabled = commandState(key) != null
+            view.alpha = if (view.isEnabled) 1f else 0.5f
+        }
+        pop.findViewById<TextView>(R.id.popClimateState).apply {
+            if (isEnabled) text = getString(R.string.climate_toggle)
+            else setText(R.string.car_control_unavailable)
+        }
     }
 
     // ── Mídia ───────────────────────────────────────────────────────────────
@@ -957,53 +952,28 @@ class LauncherActivity : AppCompatActivity() {
         packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString()
     }.getOrNull()
 
-    /** Valor lógico que um controle de clima recebeu no último toque (UI otimista), até a telemetria
-     * confirmar (`renderClimate` apaga quando o valor real bate) ou o `send` ser rejeitado na hora.
-     * Sem isso a tela só mudaria no próximo ciclo de telemetria (`telemetry_interval`, segundos) —
-     * o carro continuaria parecendo lento mesmo com o envio instantâneo (achado do Paulo, 29/10 à
-     * tarde). `realClimateValue` lê o mesmo conjunto de chaves direto da telemetria, sem otimismo. */
-    private val optimisticClimate = mutableMapOf<String, Double>()
-    private val climateOptimisticKeys = setOf(
-        "ac_temp_driver", "ac_temp_pass", "ac_on", "ac_fan", "ac_auto", "ac_compressor", "ac_recirc", "ac_defrost",
-        "seat_heat_driver", "seat_vent_driver", "seat_heat_pass", "seat_vent_pass",
-    )
-    private fun realClimateValue(c: CarReadouts.Climate?, key: String): Double? = when (key) {
-        "ac_auto" -> c?.auto?.let { if (it) 1.0 else 0.0 }
-        "ac_compressor" -> c?.ac?.let { if (it) 1.0 else 0.0 }
-        "ac_recirc" -> c?.recirc?.let { if (it) 1.0 else 0.0 }
-        "ac_defrost" -> c?.defrost?.let { if (it) 1.0 else 0.0 }
-        "ac_on" -> c?.on?.let { if (it) 1.0 else 0.0 }
-        "ac_fan" -> c?.fan?.toDouble()
-        "ac_temp_driver" -> c?.driverC
-        "ac_temp_pass" -> c?.passengerC
-        "seat_heat_driver" -> c?.driverSeat?.heat?.toDouble()
-        "seat_vent_driver" -> c?.driverSeat?.vent?.toDouble()
-        "seat_heat_pass" -> c?.passengerSeat?.heat?.toDouble()
-        "seat_vent_pass" -> c?.passengerSeat?.vent?.toDouble()
-        else -> null
+    private val climateControls = mutableMapOf<View, String>()
+
+    private fun commandState(key: String): Double? {
+        if (!prefs.carCommandsEnabled || !prefs.carCommandAllowed(key) || !prefs.telemetryEnabled ||
+            !CarCommandRuntime.canReadBack(key)) return null
+        val snapshot = lastTelemetry?.takeIf { it.status == TelemetrySnapshot.Status.OK } ?: return null
+        val spec = CarCommands.CATALOG.first { it.key == key }
+        return CarCommands.observedState(spec, snapshot.value(key))
     }
 
-    /** Tocar/pausar dentro da interface; sem sessão, retoma o último app de mídia sem abri-lo.
-     * Cada toque dispara o envio na hora, sem esperar a releitura do toque anterior (pedido do
-     * Paulo, 29/10 à tarde: o carro sentia ~1 s entre toques). Um envio em andamento nunca é
-     * rejeitado: o último comando desejado fica pendente e sai assim que esse envio terminar —
-     * como agora o envio só espera o `send` (não a releitura), essa fila dura o tempo de um
-     * `service call`, não mais o round-trip inteiro do readback. */
+    // Conserva o último pedido enquanto o envio anterior ocupa a fila.
     private var commandBusy = false
     private var pendingCommand: Pair<String, Double>? = null
     private fun command(key: String, value: Double) {
-        if (key in climateOptimisticKeys) { optimisticClimate[key] = value; renderClimate() }
+        if (!key.startsWith("media_") && commandState(key) == null) return
         if (commandBusy) { pendingCommand = key to value; return }
         commandBusy = true
         val media = br.painellivre.ui.aura.CommandFeedback.isMedia(key)
         if (!media) popViews[PopoverState.Id.CLIMATE]?.findViewById<TextView>(R.id.popClimateState)?.text = "Aguarde…"
         lifecycleScope.launch {
             try {
-                val message = br.painellivre.car.CarCommandRuntime.execute(this@LauncherActivity, key, value)
-                if (key in climateOptimisticKeys && message.startsWith("Rejeitado")) {
-                    // Não chegou a mandar de verdade: desfaz o otimismo na hora, sem esperar telemetria.
-                    optimisticClimate.remove(key); renderClimate()
-                }
+                val message = CarCommandRuntime.execute(this@LauncherActivity, key, value)
                 if (br.painellivre.ui.aura.CommandFeedback.showMessage(key, message)) {
                     Toast.makeText(this@LauncherActivity, message, Toast.LENGTH_LONG).show()
                 }
@@ -1016,56 +986,30 @@ class LauncherActivity : AppCompatActivity() {
         }
     }
 
-    /** Estado atual do modo de clima (null = sem leitura), com o toque mais recente por cima
-     * (UI otimista) até a telemetria confirmar. */
-    private fun climateFlag(key: String): Boolean? =
-        (optimisticClimate[key] ?: realClimateValue(CarReadouts.climate(lastTelemetry), key))?.let { it == 1.0 }
-
-    /** AUTO/A-C/recirculação/desembaçador/energia: um toque alterna ligado/desligado, sem diálogo (issue #20). */
     private fun toggleClimate(key: String) {
-        command(key, br.painellivre.car.CarCommands.toggleValue(climateFlag(key)))
+        val current = commandState(key) ?: return
+        command(key, CarCommands.toggleValue(current == 1.0))
     }
 
-    /** Porta-malas: toque alterna abrir/fechar, sem diálogo (issue #20, achado extra de 29/10). O Spec
-     * continua hipótese (sem evidência corroborada, docs/COMANDOS.md E5): CarCommands bloqueia o envio
-     * até confirmar no carro parado, igual aos outros comandos ainda não confirmados. */
-    /** Porta-malas: só ABRIR (val=1) confirmado no carro em P; fechar ainda sem contrato — não inventar. */
     private fun toggleTrunk() {
-        val open = lastTelemetry?.takeIf { it.status == TelemetrySnapshot.Status.OK }?.isOpen("trunk")
-        if (open == true) {
-            Toast.makeText(this, "Fechar porta-malas ainda não confirmado", Toast.LENGTH_SHORT).show()
-            return
-        }
-        command("trunk", 1.0)
+        val current = commandState("trunk") ?: return
+        if (current == 0.0) command("trunk", 1.0)
     }
 
-    /** Nível atual do banco (aquecer/ventilar, 0..3), com o toque mais recente por cima (achado
-     * extra de 29/10, UI otimista do pedido de comandos instantâneos). */
-    private fun seatLevel(key: String): Int? =
-        (optimisticClimate[key] ?: realClimateValue(CarReadouts.climate(lastTelemetry), key))?.toInt()
-
-    /** Aquecimento/ventilação do banco: toque alterna off ↔ nível 1 (confirmado no carro 29/10;
-     * fio 1/2/3 via onWire; max 2 níveis). */
     private fun toggleSeat(key: String) {
-        command(key, if ((seatLevel(key) ?: 0) > 0) 0.0 else 1.0)
+        val current = commandState(key) ?: return
+        command(key, if (current > 0.0) 0.0 else 1.0)
     }
 
-    /** Ventilação sobe ou desce um nível por toque, sem lista modal (issue #20). Cada toque manda
-     * na hora (sem debounce): vários toques rápidos somam a partir do último valor pedido
-     * (`optimisticClimate`), e `command` enfileira o desejo mais recente se um envio já estiver em
-     * andamento — nunca espera a releitura do anterior (pedido do Paulo, 29/10 à tarde). */
     private fun stepFan(up: Boolean) {
-        val known = optimisticClimate["ac_fan"] ?: realClimateValue(CarReadouts.climate(lastTelemetry), "ac_fan")
-        command("ac_fan", br.painellivre.car.CarCommands.fanStep(known?.toInt(), up))
+        val current = commandState("ac_fan") ?: return
+        command("ac_fan", CarCommands.fanStep(current.toInt(), up))
     }
 
-    /** Temperatura (motorista/passageiro) sobe ou desce um grau por toque, sem lista modal e sem
-     * debounce (issue #20, achado extra de 29/10: a lista de 15 valores ainda abria; comandos
-     * devem ser instantâneos). */
     private fun stepTemp(key: String, up: Boolean) {
-        val spec = br.painellivre.car.CarCommands.CATALOG.first { it.key == key }
-        val known = optimisticClimate[key] ?: realClimateValue(CarReadouts.climate(lastTelemetry), key)
-        command(key, br.painellivre.car.CarCommands.stepValue(spec, known, up))
+        val current = commandState(key) ?: return
+        val spec = CarCommands.CATALOG.first { it.key == key }
+        command(key, CarCommands.stepValue(spec, current, up))
     }
 
     private fun playOrResume() {

@@ -18,12 +18,19 @@ class CarCommandsTest {
         var sent = true
         var withdrawOnEnvironment = false
         var reads = 0
+        var readbackAvailable = true
+        var withdrawAfterSend = false
+        override fun canReadBack(key: String) = readbackAvailable
         override fun enabled() = enabled
         override fun allowed(key: String) = allowed
         override fun now() = clock
         override suspend fun gear() = gear
         override suspend fun environmentOk(): Boolean { if (withdrawOnEnvironment) enabled = false; return environment }
-        override suspend fun sendOnce(command: String): Boolean { sends += command; return sent }
+        override suspend fun sendOnce(command: String): Boolean {
+            sends += command
+            if (withdrawAfterSend) readbackAvailable = false
+            return sent
+        }
         override suspend fun read(key: String): Double? { reads++; return actual }
         override suspend fun media(key: String, value: Double) = "Android relido"
         override fun log(at: Long, key: String, value: Double, result: String) { logs += "$at $key $value $result" }
@@ -51,12 +58,45 @@ class CarCommandsTest {
         val p = Fake(); val c = CarCommands(p)
         assertEquals("Confirmado pelo estado relido", c.execute("ac_temp_driver", 22.0))
         assertEquals(listOf("service call autoservice 6 i32 1000 i32 501219368 i32 22"), p.sends)
-        assertEquals(1, p.reads)
+        assertEquals(2, p.reads)
+        val sent = c.send("ac_temp_pass", 23.0) as CarCommands.Outcome.Sent
         p.actual = null
-        assertTrue(c.execute("ac_temp_pass", 23.0).contains("Não confirmado"))
+        assertTrue(c.confirm(sent.spec, "ac_temp_pass", 23.0).contains("Não confirmado"))
         assertEquals(2, p.sends.size)
         assertFalse(p.logs.any { it.contains("aguarde") })
     }
+    @Test fun missingOrUnreliableStateBlocksEvenDirectSend() = runBlocking {
+        val p = Fake()
+        val commands = CarCommands(p)
+        for (state in listOf(null, Double.NaN, Double.POSITIVE_INFINITY, 15.0, 22.5)) {
+            p.actual = state
+            val outcome = commands.send("ac_temp_driver", 22.0) as CarCommands.Outcome.Done
+            assertTrue(outcome.message.contains("estado do controle indisponível"))
+        }
+        p.actual = 0.0 // AUTO só tem estado válido 1/2 no fio.
+        assertTrue(commands.execute("ac_auto", 1.0).contains("estado do controle indisponível"))
+        assertEquals(6, p.reads)
+        assertTrue(p.sends.isEmpty())
+    }
+
+    @Test fun noAllowedReadbackBlocksDirectSendEvenWithKnownState() = runBlocking {
+        val p = Fake()
+        val commands = CarCommands(p)
+        p.readbackAvailable = false
+        assertTrue(commands.execute("ac_temp_driver", 22.0).contains("releitura indisponível"))
+        p.readbackAvailable = true
+        p.actual = 1.0
+        assertTrue(commands.execute("ac_on", 1.0).contains("releitura indisponível"))
+        assertEquals(0, p.reads)
+        assertTrue(p.sends.isEmpty())
+    }
+
+    @Test fun noPhysicalCommandHasAReadbackInTheCurrentSdk() {
+        val specs = CarCommands.CATALOG.filter { it.confirmed && !it.key.startsWith("media_") }
+        assertTrue(specs.isNotEmpty())
+        assertTrue(specs.none { CarCommandRuntime.canReadBack(it.key) })
+    }
+
     @Test fun rejectsUnknownEnvironmentAndHypotheses() = runBlocking {
         val p = Fake(); val c = CarCommands(p)
         p.environment = false; c.execute("ac_temp_driver", 22.0)
@@ -82,7 +122,7 @@ class CarCommandsTest {
         // 0.5.7: se o send falhou, não há confirm/readback — não inventar segundo envio.
         val p = Fake(); p.sent = false
         val msg = CarCommands(p).execute("ac_temp_driver",22.0)
-        assertEquals(1,p.sends.size); assertEquals(0,p.reads)
+        assertEquals(1,p.sends.size); assertEquals(1,p.reads)
         assertTrue(msg.contains("inconclusiva"))
     }
     @Test fun autoEncodingSendsWireValueAndDecodesReadbackBeforeConfirming() = runBlocking {
@@ -120,8 +160,12 @@ class CarCommandsTest {
         assertTrue(c.execute("media_play",1.0).contains("Diagnóstico"))
         p.allowed = true
         assertTrue(c.execute("media_volume",2.0).contains("limites"))
+        p.readbackAvailable = false
+        p.actual = null
+        p.gear = CarCommands.Gear(null, false, false)
         assertEquals("Android relido",c.execute("media_play",1.0))
         assertTrue(p.sends.isEmpty())
+        assertEquals(0, p.reads)
     }
     @Test fun toqueDiretoPassaPeloRuntimeSemConfirmacaoExtra() {
         val root = listOf(File("src/main/java"), File("app/src/main/java")).first { it.exists() }
@@ -134,10 +178,8 @@ class CarCommandsTest {
         assertTrue(runtime.contains("AppLog.i(\"Comando"))
     }
     @Test fun toggleAndFanStepArePureAndClamped() {
-        assertEquals(1.0, CarCommands.toggleValue(null), 0.0)
         assertEquals(1.0, CarCommands.toggleValue(false), 0.0)
         assertEquals(0.0, CarCommands.toggleValue(true), 0.0)
-        assertEquals(1.0, CarCommands.fanStep(null, up = true), 0.0)
         assertEquals(1.0, CarCommands.fanStep(0, up = true), 0.0)
         assertEquals(3.0, CarCommands.fanStep(4, up = false), 0.0)
         assertEquals(7.0, CarCommands.fanStep(7, up = true), 0.0) // não passa do máximo
@@ -150,7 +192,6 @@ class CarCommandsTest {
         assertEquals(21.0, CarCommands.stepValue(temp, 22.0, up = false), 0.0)
         assertEquals(30.0, CarCommands.stepValue(temp, 30.0, up = true), 0.0) // não passa do máximo
         assertEquals(16.0, CarCommands.stepValue(temp, 16.0, up = false), 0.0) // não passa do mínimo
-        assertEquals(16.0, CarCommands.stepValue(temp, null, up = false), 0.0) // sem leitura: parte do mínimo
         val seat = CarCommands.CATALOG.first { it.key == "seat_heat_driver" }
         assertEquals(1.0, CarCommands.stepValue(seat, 0.0, up = true), 0.0)
         assertEquals(2.0, CarCommands.stepValue(seat, 2.0, up = true), 0.0) // max=2 níveis no carro
@@ -160,20 +201,20 @@ class CarCommandsTest {
         val root = listOf(File("src/main/java"), File("app/src/main/java")).first { it.exists() }
         val ui = File(root, "br/painellivre/ui/LauncherActivity.kt").readText()
         assertTrue(ui.contains("mapOf(R.id.modeAuto to \"ac_auto\", R.id.modeAc to \"ac_compressor\", R.id.modeRecirc to \"ac_recirc\", R.id.modeDefrost to \"ac_defrost\")"))
-        assertTrue(ui.contains("setOnClickListener { toggleClimate(key) } }"))
-        assertTrue(ui.contains("R.id.fanDown).setOnClickListener { stepFan(up = false) }"))
-        assertTrue(ui.contains("R.id.fanUp).setOnClickListener { stepFan(up = true) }"))
-        assertTrue(ui.contains("R.id.popClimateState).setOnClickListener { toggleClimate(\"ac_on\") }"))
+        assertTrue(ui.contains("bind(clim.findViewById(id), key) { toggleClimate(key) } }"))
+        assertTrue(ui.contains("R.id.fanDown), \"ac_fan\") { stepFan(up = false) }"))
+        assertTrue(ui.contains("R.id.fanUp), \"ac_fan\") { stepFan(up = true) }"))
+        assertTrue(ui.contains("R.id.popClimateState), \"ac_on\") { toggleClimate(\"ac_on\") }"))
     }
     @Test fun temperaturaEBancosTambemViramToqueDiretoSemListaNemDialogo() {
         // Achado extra do teste no carro de 29/10: a lista 16..30° e o diálogo dos bancos ainda abriam.
         val root = listOf(File("src/main/java"), File("app/src/main/java")).first { it.exists() }
         val ui = File(root, "br/painellivre/ui/LauncherActivity.kt").readText()
-        assertTrue(ui.contains("card.findViewById<View>(R.id.tempDown).setOnClickListener { stepTemp(key, up = false) }"))
-        assertTrue(ui.contains("card.findViewById<View>(R.id.tempUp).setOnClickListener { stepTemp(key, up = true) }"))
-        assertTrue(ui.contains("setOnClickListener { toggleSeat(\"seat_heat_\$side\") }"))
-        assertTrue(ui.contains("setOnClickListener { toggleSeat(\"seat_vent_\$side\") }"))
-        assertTrue(ui.contains("if (chip.id == \"trunk\") v.setOnClickListener { toggleTrunk() }"))
+        assertTrue(ui.contains("bind(card.findViewById(R.id.tempDown), key) { stepTemp(key, up = false) }"))
+        assertTrue(ui.contains("bind(card.findViewById(R.id.tempUp), key) { stepTemp(key, up = true) }"))
+        assertTrue(ui.contains("bind(seat.findViewById(R.id.seatHeat), \"seat_heat_\$side\") { toggleSeat(\"seat_heat_\$side\") }"))
+        assertTrue(ui.contains("bind(seat.findViewById(R.id.seatVent), \"seat_vent_\$side\") { toggleSeat(\"seat_vent_\$side\") }"))
+        assertTrue(ui.contains("if (available) v.setOnClickListener { toggleTrunk() }"))
         // Os atalhos do dock de temperatura só mostram leitura; tocar abre a Climatização (sem lista),
         // por cima da tela atual e com a seta no próprio botão (0.5.9).
         assertTrue(ui.contains("click(R.id.dockTempDriver) { togglePopover(PopoverState.Id.CLIMATE, CentralScreen.Anchor.DOCK_TEMP_DRIVER) }"))
@@ -188,8 +229,8 @@ class CarCommandsTest {
         assertFalse(ui.contains(".setItems("))
         assertFalse(ui.contains("Comando ainda não confirmado; controle bloqueado"))
     }
-    @Test fun toquesRapidosNuncaMostramRejeicaoNemDebounceAntesDoEnvio() {
-        // 0.5.7: envio na hora; fila só se send in-flight; sem delay(350); UI otimista.
+    @Test fun filaMantemEnvioSemDebounceEInterfaceSemOtimismo() {
+        // A fila não confirma valores presumidos nem aplica debounce.
         val root = listOf(File("src/main/java"), File("app/src/main/java")).first { it.exists() }
         val ui = File(root, "br/painellivre/ui/LauncherActivity.kt").readText()
         val runtime = File(root, "br/painellivre/car/CarCommandRuntime.kt").readText()
@@ -198,7 +239,8 @@ class CarCommandsTest {
         assertFalse(ui.contains("delay(350)"))
         assertFalse(ui.contains("pendingStepTarget"))
         assertTrue(ui.contains("private var pendingCommand: Pair<String, Double>? = null"))
-        assertTrue(ui.contains("optimisticClimate"))
+        assertFalse(ui.contains("optimisticClimate"))
+        assertTrue(ui.contains("view.isEnabled = commandState(key) != null"))
         assertTrue(runtime.contains("commands.send(key, value)"))
         assertTrue(runtime.contains("commands.confirm("))
         assertFalse(File(root, "br/painellivre/car/CarCommands.kt").readText().contains("aguarde um segundo"))
@@ -228,6 +270,15 @@ class CarCommandsTest {
             ),
             p.sends,
         )
+    }
+
+    @Test fun lossOfReadbackAfterPreparationBlocksTheFinalSend() = runBlocking {
+        val p = Fake()
+        p.actual = 1.0
+        p.withdrawAfterSend = true
+        val outcome = CarCommands(p).send("seat_heat_pass", 1.0) as CarCommands.Outcome.Done
+        assertTrue(outcome.message.contains("releitura indisponível"))
+        assertEquals(1, p.sends.size)
     }
 
     @Test fun trunkOpenOnlyInParkSendsOneAndWindowsStayBlocked() = runBlocking {

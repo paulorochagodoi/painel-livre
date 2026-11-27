@@ -28,23 +28,31 @@ class Release057RegressionTest {
         override suspend fun gear() = CarCommands.Gear(1, true, true)
         override suspend fun environmentOk() = true
         override suspend fun sendOnce(command: String): Boolean { sends += command; return true }
-        override suspend fun read(key: String): Double? { reads++; return 22.0 }
+        override fun canReadBack(key: String) = true
+        override suspend fun read(key: String): Double? {
+            reads++
+            return when (key) {
+                "seat_heat_driver", "seat_heat_pass" -> 1.0
+                "trunk" -> 0.0
+                else -> 22.0
+            }
+        }
         override suspend fun media(key: String, value: Double) = "ok"
         override fun log(at: Long, key: String, value: Double, result: String) {}
     }
 
-    @Test fun sendReturnsBeforeReadbackForClimateSeatsAndTrunk() = runBlocking {
+    @Test fun sendChecksCurrentStateAndReturnsBeforeConfirmation() = runBlocking {
         val port = Port()
         val commands = CarCommands(port)
         val climate = commands.send("ac_temp_driver", 22.0)
         assertTrue(climate is CarCommands.Outcome.Sent)
-        assertEquals(0, port.reads)
+        assertEquals(1, port.reads)
         assertEquals(listOf("service call autoservice 6 i32 1000 i32 501219368 i32 22"), port.sends)
 
         port.sends.clear()
         assertTrue(commands.send("seat_heat_driver", 2.0) is CarCommands.Outcome.Sent)
         assertEquals(listOf("service call autoservice 6 i32 1001 i32 1125122068 i32 3"), port.sends)
-        assertEquals(0, port.reads)
+        assertEquals(2, port.reads)
 
         port.sends.clear()
         assertTrue(commands.send("seat_heat_pass", 1.0) is CarCommands.Outcome.Sent)
@@ -55,10 +63,10 @@ class Release057RegressionTest {
         port.sends.clear()
         assertTrue(commands.send("trunk", 1.0) is CarCommands.Outcome.Sent)
         assertEquals(listOf("service call autoservice 6 i32 1001 i32 1125122080 i32 1"), port.sends)
-        assertEquals(0, port.reads)
+        assertEquals(5, port.reads)
         val confirmed = commands.confirm((climate as CarCommands.Outcome.Sent).spec, "ac_temp_driver", 22.0)
         assertEquals("Confirmado pelo estado relido", confirmed)
-        assertEquals(1, port.reads)
+        assertEquals(6, port.reads)
     }
 
     @Test fun windowsAndRoofStayUnconfirmedAndSendInfoStaysClosed() {

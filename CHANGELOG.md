@@ -6,10 +6,6 @@ A v0.4.1 foi a primeira instalada e testada no carro (23/10/2026); as demais val
 
 ## 0.5.10 (versionCode 16) — integração local para teste
 
-APK `PainelLivre-v0.5.10-release.apk`, gerado do commit `5500c6a96774897a9d48e867a36f2da7c636992f`.
-SHA-256 `c9eb11f3312e3b1e5d06fc5b71f88cc4d7de1ebe51e85ac7cdf9b0dac41f6baf`.
-O certificado é o mesmo da prévia 0.5.8. Esta revisão substitui o APK local do commit `9bac681`.
-
 Integra unidades, guia e busca da central, manobras por notificação e o balão de controles
 publicado na prévia 0.5.9, sobre a base da prévia 0.5.8. O banner, as próximas manobras e a
 autonomia do painel seguem a unidade escolhida. Ao girar a tela, a central conserva o balão
@@ -22,8 +18,9 @@ aberto, a categoria de busca e a posição e o zoom quando o mapa foi ajustado m
   campo fica indisponível. Configurações antigas de endereços são ignoradas.
 - A migração preserva escolhas de leitura e exibição. O comando fixo de leitura do menu do
   painel mantém sua exceção documentada no AGENTS.md.
-- Sem um getter nomeado de marcha, a proteção existente rejeita ações que exigem confirmação de P.
-  A releitura dos comandos sem getter também fica indisponível.
+- Antes de qualquer envio físico, o executor exige estado válido e releitura permitida.
+  Sem essas leituras, os controles ficam indisponíveis e a interface não presume valores.
+  Os controles de mídia Android e a exigência de marcha P para movimentos foram preservados.
 - **Rota no painel:** Maps e Waze ficam na central. O `ClusterActivity` desenha seta, distância e
   próxima manobra a partir da notificação (`EXTRA_TEXT_LINES` inclusive). Mover o app para o display
   sem toque só com o interruptor experimental, desligado por padrão.

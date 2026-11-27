@@ -15,11 +15,12 @@ Sem mudança de `versionCode`/`versionName` (o release fica com o Paulo).
 - O conversor `Units` é a única conta. A Aura (clima, autonomia, tempo, pneus no carro, busca),
   os cartões do painel (manobra e restante) e a navegação chamam a mesma função. O carro, o CAN
   e o parser continuam em km, metros, km/h, kPa e °C.
+- Durante o recálculo da rota nativa, a distância da manobra anterior fica oculta também em pés.
 - Não há leitura de consumo no catálogo de telemetria: a preferência fica guardada e o formatador
   pronto, sem inventar um número na tela.
 - Regressão JVM na main da 0.5.7, **antes** desta mudança: **274 testes, 0 falhas, 26 classes**.
-  **Depois:** **284 testes, 0 falhas, 27 classes** (+10: `UnitsTest` e os casos de clima, pneus,
-  tempo, autonomia e a mesma distância no painel e na navegação). `assembleDebug` gera o APK.
+  **Depois:** **285 testes, 0 falhas, 27 classes** (+11: `UnitsTest` e os casos de clima, pneus,
+  tempo, autonomia, distância no painel e na navegação e recálculo). `assembleDebug` gera o APK.
 
 ## 0.5.8 (versionCode 14) — central em retrato (issue #32, prévia de teste)
 

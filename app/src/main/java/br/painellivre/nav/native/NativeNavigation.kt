@@ -42,9 +42,7 @@ object NativeNavigation {
                     if (recalculate) {
                         destination?.let { calculate(it) }
                     }
-                    // Não oferece uma manobra antiga enquanto está fora da rota.
-                    NavRepository.update(PACKAGE, progress.nav.copy(maneuver = br.painellivre.nav.Maneuver.UNKNOWN,
-                        instruction = "Fora da rota · recalculando", street = null, distanceText = null), null)
+                    NavRepository.update(PACKAGE, progress.recalculatingNav(), null)
                 } else {
                     publish(progress.nav)
                     if (progress.arrived) { stop(); notice(owner, "Você chegou ao destino") }

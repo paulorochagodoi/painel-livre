@@ -3,6 +3,7 @@ package br.painellivre
 import br.painellivre.nav.native.*
 import br.painellivre.nav.Maneuver
 import br.painellivre.cluster.PanelContent
+import br.painellivre.units.Units
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -38,6 +39,19 @@ class NativeRouteTest {
         assertEquals(first.along, bad.along, .1)
         val backwards = tracker.update(RoutePoint(0.0, .0001))
         assertTrue(backwards.along >= first.along)
+    }
+    @Test fun recalculationHidesTheOldManeuverInBothShortDistanceUnits() {
+        val tracker = RouteTracker(route)
+        val offRoute = tracker.update(RoutePoint(.02, .02))
+        assertTrue(offRoute.offRoute > 60)
+        assertNotNull(offRoute.nav.distanceMeters)
+
+        val recalculating = offRoute.recalculatingNav()
+        assertEquals(Maneuver.UNKNOWN, recalculating.maneuver)
+        assertEquals("Fora da rota · recalculando", recalculating.instruction)
+        assertNull(Units.navDistance(recalculating.distanceMeters, recalculating.distanceText))
+        val imperial = Units.Choice(shortDistance = Units.ShortDistance.FT)
+        assertNull(Units.navDistance(recalculating.distanceMeters, recalculating.distanceText, imperial))
     }
     @Test fun geometryKeepsLongitudeLatitudeOrderAndRequestsSteps() {
         val url = OsrmRoute.url(RoutePoint(-23.0, -46.0), RoutePoint(-24.0, -47.0))

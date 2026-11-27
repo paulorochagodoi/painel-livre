@@ -18,7 +18,17 @@ data class RoutePoint(val lat: Double, val lon: Double) {
 data class RouteStep(val start: Int, val meters: Double, val seconds: Double, val maneuver: Maneuver,
                      val instruction: String, val street: String, val exit: Int?)
 data class NativeRoute(val points: List<RoutePoint>, val steps: List<RouteStep>)
-data class RouteProgress(val along: Double, val offRoute: Double, val remaining: Double, val arrived: Boolean, val nav: ParsedNav)
+data class RouteProgress(val along: Double, val offRoute: Double, val remaining: Double, val arrived: Boolean, val nav: ParsedNav) {
+    /** Oculta a manobra anterior, inclusive a distância numérica usada na conversão de unidades. */
+    fun recalculatingNav() = nav.copy(
+        maneuver = Maneuver.UNKNOWN,
+        roundaboutExit = null,
+        distanceMeters = null,
+        distanceText = null,
+        street = null,
+        instruction = "Fora da rota · recalculando",
+    )
+}
 
 /** Geometria e orientação OSRM, sem Android. A projeção fica limitada ao avanço já feito. */
 class RouteTracker(val route: NativeRoute) {

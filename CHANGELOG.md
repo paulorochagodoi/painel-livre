@@ -4,7 +4,7 @@ Os APKs de release são assinados com a chave local do projeto (`CN=Painel Livre
 certificado SHA-256 `7290204a…13d9`) e instalam um por cima do outro. Eles não ficam no repositório.
 A v0.4.1 foi a primeira instalada e testada no carro (23/10/2026); as demais validações foram no emulador (`docs/AMBIENTE.md`).
 
-## 0.5.9 (versionCode 15) — integração local para teste
+## 0.5.10 (versionCode 16) — integração local para teste
 
 Integra unidades, guia e busca da central, e telemetria somente leitura sobre a prévia 0.5.8.
 O banner, as próximas manobras e a autonomia do painel seguem a unidade escolhida. As notas

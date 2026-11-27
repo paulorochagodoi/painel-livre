@@ -690,7 +690,7 @@ Validação nesta máquina, antes de qualquer edição: **274 testes JVM, 0 falh
 **292 testes JVM, 0 falhas** (os 274 anteriores seguem passando; 18 novos) e `assembleDebug`.
 Sem emulador e sem teste no carro. `versionCode` permanece 13.
 
-## Integração local 0.5.9
+## Integração local 0.5.10
 
 Base `v0.5.8-teste` (issue #32). Os commits de #30, #31 e #29 foram aplicados nessa ordem.
 As seções de cada issue no plano e as entradas do changelog foram reunidas.

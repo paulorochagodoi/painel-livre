@@ -38,6 +38,7 @@ class PrefsTest {
             arrayOf(SharedPreferences::class.java)) { _, method, args ->
             when (method.name) {
                 "getBoolean", "getInt" -> data[args!![0]] ?: args[1]
+                "contains" -> data.containsKey(args!![0])
                 "edit" -> editor
                 else -> error(method.name)
             }
@@ -85,16 +86,35 @@ class PrefsTest {
         assertEquals(2, data["car_commands_migration"]) // idempotente
     }
 
-    @Test fun migracaoTelemetriaLigaUmaVezERespeitaDesligamento() {
-        val data = mutableMapOf<String, Any?>("telemetry" to false, "telemetry_panel" to false)
+    @Test fun migracaoTelemetriaPreencheSomentePreferenciasAusentes() {
+        val choices = listOf(null, false, true)
+        for (reading in choices) {
+            for (display in choices) {
+                val data = mutableMapOf<String, Any?>()
+                if (reading != null) data[Prefs.KEY_TELEMETRY] = reading
+                if (display != null) data[Prefs.KEY_TELEMETRY_PANEL] = display
+
+                val p = Prefs(storage(data))
+                p.migrateTelemetry()
+
+                assertEquals(reading ?: true, p.telemetryEnabled)
+                assertEquals(display ?: true, p.telemetryPanel)
+                assertEquals(reading ?: true, data[Prefs.KEY_TELEMETRY])
+                assertEquals(display ?: true, data[Prefs.KEY_TELEMETRY_PANEL])
+                assertEquals(1, data["telemetry_migration"])
+            }
+        }
+    }
+
+    @Test fun migracaoTelemetriaNaoReativaEscolhaFeitaDepoisDaAtualizacao() {
+        val data = mutableMapOf<String, Any?>()
         val p = Prefs(storage(data))
         p.migrateTelemetry()
-        assertTrue(p.telemetryEnabled)
-        assertTrue(p.telemetryPanel)
-        assertEquals(1, data["telemetry_migration"])
-        data["telemetry"] = false
-        data["telemetry_panel"] = false
+
+        data[Prefs.KEY_TELEMETRY] = false
+        data[Prefs.KEY_TELEMETRY_PANEL] = false
         p.migrateTelemetry()
+
         assertFalse(p.telemetryEnabled)
         assertFalse(p.telemetryPanel)
     }

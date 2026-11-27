@@ -2,6 +2,8 @@ package br.painellivre
 
 import br.painellivre.nav.Maneuver
 import br.painellivre.nav.NavParser
+import br.painellivre.nav.NavRepository
+import br.painellivre.nav.NavState
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -19,6 +21,24 @@ class NavRegressionTest {
         assertEquals(7400, p.remainingMeters)
         assertEquals("7,4 km", p.remainingDistanceText)
         assertNull(p.roundaboutExit)
+    }
+
+    @Test fun diagnosticoDeNavegacaoMostraSomenteMetadados() {
+        val parsed = checkNotNull(NavParser.parse(
+            "400 m", "Vire à direita na Rua de Teste", null, "18 min · 7,4 km · 14:35"
+        )).copy(remainingDistanceText = "Destino sintético")
+        assertEquals("Rua de Teste", parsed.street)
+
+        for ((pkg, source) in listOf(
+            NavRepository.PKG_MAPS to "Google Maps",
+            NavRepository.PKG_MAPS_REVANCED to "Google Maps",
+            NavRepository.PKG_WAZE to "Waze",
+        )) {
+            val state = NavState(active = true, sourcePackage = pkg, nav = parsed)
+            assertEquals("ativa=true fonte=$source manobra=RIGHT", state.diagnosticSummary())
+            assertEquals("ativa=false fonte=$source manobra=—", NavState(sourcePackage = pkg).diagnosticSummary())
+        }
+        assertEquals("ativa=false fonte=— manobra=—", NavState().diagnosticSummary())
     }
 
     @Test fun wazeStreetTitleWithFullSummary() {

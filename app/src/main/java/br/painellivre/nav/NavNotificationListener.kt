@@ -27,8 +27,8 @@ class NavNotificationListener : NotificationListenerService() {
         try {
             activeNotifications?.filter { it.packageName in NavRepository.NAV_PACKAGES }
                 ?.forEach { onNotificationPosted(it) }
-        } catch (t: Throwable) {
-            AppLog.w("activeNotifications falhou", t)
+        } catch (_: Throwable) {
+            AppLog.w("Falha ao recuperar notificações ativas")
         }
     }
 
@@ -57,17 +57,10 @@ class NavNotificationListener : NotificationListenerService() {
         lastSignature = signature
 
         val parsed = NavParser.parse(title, text, big, sub, lines)
-        if (parsed == null) {
-            AppLog.i("Notificação de ${sbn.packageName} sem orientação reconhecível (título=${title?.length ?: 0} car.)")
-            return
-        }
+        val diagnostic = NavState(active = parsed != null, sourcePackage = sbn.packageName, nav = parsed)
+        AppLog.i("Notificação de navegação: ${diagnostic.diagnosticSummary()}")
+        parsed ?: return
         drivingKey = sbn.key
-        val who = when (sbn.packageName) {
-            NavRepository.PKG_WAZE -> "Waze"
-            NavRepository.PKG_MAPS, NavRepository.PKG_MAPS_REVANCED -> "Google Maps"
-            else -> sbn.packageName
-        }
-        AppLog.i("Manobra de $who: ${parsed.distanceText ?: "sem distância"} · ${parsed.instruction.take(80)}")
         NavRepository.update(sbn.packageName, parsed, loadLargeIcon(n))
     }
 
@@ -101,8 +94,8 @@ class NavNotificationListener : NotificationListenerService() {
             }
             else -> null
         }
-    } catch (t: Throwable) {
-        AppLog.w("Falha ao ler o ícone da manobra", t)
+    } catch (_: Throwable) {
+        AppLog.w("Falha ao ler o ícone da manobra")
         null
     }
 }

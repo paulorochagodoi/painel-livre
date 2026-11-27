@@ -91,13 +91,14 @@ class Prefs internal constructor(private val sp: SharedPreferences) {
         br.painellivre.car.CarCommands.CATALOG.any { it.key == key && it.confirmed } &&
             sp.getBoolean("car_command_$key", true)
     /**
-     * Primeira atualização desta leva liga a leitura (issues #6 e #16). Quem desligar depois permanece
-     * desligado: a migração não roda de novo.
+     * Aplica os novos padrões de leitura e exibição apenas às preferências que ainda não existem.
      */
     internal fun migrateTelemetry() {
         if (sp.getInt("telemetry_migration", 0) >= 1) return
-        sp.edit().putBoolean(KEY_TELEMETRY, true).putBoolean(KEY_TELEMETRY_PANEL, true)
-            .putInt("telemetry_migration", 1).commit()
+        val editor = sp.edit()
+        if (!sp.contains(KEY_TELEMETRY)) editor.putBoolean(KEY_TELEMETRY, true)
+        if (!sp.contains(KEY_TELEMETRY_PANEL)) editor.putBoolean(KEY_TELEMETRY_PANEL, true)
+        editor.putInt("telemetry_migration", 1).commit()
     }
 
     /** Ler dados do carro pelo `autoservice` via ADB local (issue #16). Ligado; só leitura. */

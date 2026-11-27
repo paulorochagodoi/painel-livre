@@ -68,7 +68,7 @@ class DiagnosticsActivity : AppCompatActivity() {
         button("Simular rota") { ClusterService.start(this, ClusterService.ACTION_SIMULATE); append("→ simulação alternada") }
         button("Conceder permissões") { runCatchingShow { SystemSetup.grantAll(this) } }
         button("Dados do carro") { runCatchingShow { withContext(Dispatchers.IO) { carText() } } }
-        button("Navegação atual") { append(NavRepository.state.value.let { "ativa=${it.active} fonte=${it.sourceLabel}\n${it.nav}" }) }
+        button("Navegação atual") { append(NavRepository.state.value.diagnosticSummary()) }
         button("Liberar comandos individuais") {
             val settings = br.painellivre.util.Prefs(this)
             val specs = br.painellivre.car.CarCommands.CATALOG

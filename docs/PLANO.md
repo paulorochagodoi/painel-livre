@@ -40,7 +40,9 @@ nem código 1 do AutoContainer. A versão do APK continua 0.5.7.
    `adb shell service call autoservice 7 i32 1014 i32 1246777400` (SOC que o SealNav lê).
 5. Rota: deixar **desligado** "Mover o app de navegação para o painel". Conceder notificações.
    Iniciar uma rota no Waze ou no Maps **na central**. O painel (mapa integrado) deve mostrar seta,
-   distância e a próxima rua. O log diz `Manobra de Waze:` ou `Manobra de Google Maps:`.
+   distância e a próxima rua. Em **Navegação atual** e **Log do app**, confirmar que aparecem
+   somente o estado, a fonte e o tipo de manobra, inclusive no texto de **Copiar tudo**.
+   Conferir também se as escolhas de leitura e exibição feitas antes da atualização foram preservadas.
    `adb shell dumpsys display | grep fission` confirma o display 1 (1920×720). O Waze não deve ser
    a activity retomada nesse display (`dumpsys activity activities`).
 

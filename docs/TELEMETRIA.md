@@ -28,8 +28,8 @@ O diagnóstico anterior da issue local contém algumas respostas reais; isso nã
   classe. Sem nome conhecido: padrão CAN-FD (o mesmo que o SealNav usa neste carro) ou o alternativo CAN.
 - Uma varredura = um único comando de shell, com `echo @@PL<i>` antes de cada leitura (uma leitura que não
   imprime nada não desloca as outras). Intervalo 5/10/30 s (padrão 10), **só enquanto** a tela inicial ou o
-  aviso do painel está visível. **Ajustes → Dados do carro → Ler dados do carro** vem ligada (migração única
-  também liga quem ainda estava no padrão antigo; desligar depois permanece).
+  aviso do painel está visível. **Ajustes → Dados do carro → Ler dados do carro** vem ligada quando a
+  preferência está ausente. A migração preserva as escolhas já registradas de leitura e exibição.
 - Se o endereço principal não tem valor, o plano tenta o fid do outro protocolo (CAN ↔ CAN-FD) e, no SOC,
   `1014/0x44700028` em décimos (0–100 direto, 101–1000 ÷ 10). Porta, trava e tampa não têm alternativa.
 - Modo de debug → **Endereços de leitura**: `chave=dispositivo:fid:transação`, só chaves do catálogo e só

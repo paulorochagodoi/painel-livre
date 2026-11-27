@@ -140,9 +140,10 @@ comportamento do DashCast. Nada escreve no CAN. Use por sua conta e risco; não 
   [Albert Sans](https://github.com/usted/Albert-Sans) (SIL OFL 1.1, licenças em
   `app/src/main/assets/licencas/`), empacotadas no app — nada é baixado ao usar.
 - Ícones [Material Icons](https://fonts.google.com/icons) (Apache-2.0) no discador e no painel. Tempo: [Open-Meteo](https://open-meteo.com)
-  (posição arredondada a ~10 km). Busca: [Photon](https://photon.komoot.io) (endereço) e [Overpass](https://overpass-api.de) (posto, estacionamento e eletroposto num raio de 8 km).
-  Ambos recebem a posição arredondada a 0,01°, inclusive o centro da área de busca do Photon.
-  Ambos usam dados OpenStreetMap. O Overpass espera 1,1 s entre pedidos.
+  (posição arredondada a ~10 km). Na busca, [Photon](https://photon.komoot.io) recebe o texto,
+  a posição arredondada a 0,01° e a área calculada a partir dela. [Overpass](https://overpass-api.de)
+  recebe a categoria (posto, estacionamento ou eletroposto) e a posição arredondada a 0,01°
+  para buscar num raio de 8 km. Ambos usam dados OpenStreetMap. O Overpass espera 1,1 s entre pedidos.
 - SealNav — estudado só por comportamento e protocolo (sala limpa, ver `docs/SEALNAV_RE.md`); nenhum
   código, imagem, voz, chave ou servidor dele é usado.
 

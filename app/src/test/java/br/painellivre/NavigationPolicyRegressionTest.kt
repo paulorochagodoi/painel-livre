@@ -1,6 +1,7 @@
 package br.painellivre
 
 import br.painellivre.cluster.PanelContent
+import br.painellivre.cluster.PanelMenu
 import br.painellivre.nav.CentralGuide
 import br.painellivre.nav.Maneuver
 import br.painellivre.nav.native.GuideCue
@@ -70,6 +71,16 @@ class NavigationPolicyRegressionTest {
                 c.guide,
                 CentralGuide.guidesOnCentral(c.mode, c.panel, c.native),
             )
+        }
+    }
+
+    @Test fun guiaVoltaQuandoOMenuDoPainelOcultaOMapa() {
+        val layouts = listOf(
+            PanelMenu.Mode.FULL, PanelMenu.Mode.SIMPLE, PanelMenu.Mode.OFF, PanelMenu.Mode.FULL,
+        ).map(PanelMenu::layoutFor)
+        for (mode in listOf("nav", "always")) {
+            assertEquals(listOf(false, true, true, false),
+                layouts.map { CentralGuide.guidesOnCentral(mode, it.showMap, nativeRoute = true) })
         }
     }
 

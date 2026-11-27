@@ -7,7 +7,7 @@ import br.painellivre.nav.native.RouteTracker
  * O que a central mostra durante uma rota, sem Android.
  *
  * Com o painel projetando (modos `nav` e `always`, projeção ativa) o mapa de lá continua
- * sendo o guia. Sem essa projeção — modo `manual`, ou o painel não subiu — a rota nativa
+ * sendo o guia. Sem essa projeção — modo `manual`, painel inativo ou mapa oculto — a rota nativa
  * é conduzida na central: mapa, manobra em destaque e atalhos da Home e do dock.
  * Maps e Waze guiam no próprio app; no modo manual eles abrem na central porque a rota
  * não pede o painel.
@@ -21,8 +21,8 @@ object CentralGuide {
      * No modo manual a central guia mesmo que o painel tenha sido ligado à mão: foi escolha
      * dele não usar o painel como navegação automática.
      */
-    fun guidesOnCentral(clusterMode: String, panelActive: Boolean, nativeRoute: Boolean): Boolean =
-        nativeRoute && (clusterMode == "manual" || !panelActive)
+    fun guidesOnCentral(clusterMode: String, panelShowsMap: Boolean, nativeRoute: Boolean): Boolean =
+        nativeRoute && (clusterMode == "manual" || !panelShowsMap)
 
     /** Com o guia na central, o atalho da Home abre o mapa em vez da janela. */
     fun homeOpensMap(guiding: Boolean) = guiding

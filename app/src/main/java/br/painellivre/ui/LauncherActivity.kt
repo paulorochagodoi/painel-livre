@@ -48,6 +48,7 @@ import br.painellivre.car.TelemetrySnapshot
 import br.painellivre.car.TelemetryText
 import br.painellivre.car.VehicleData
 import br.painellivre.car.VehicleTelemetry
+import br.painellivre.cluster.ClusterActivity
 import br.painellivre.cluster.ClusterService
 import br.painellivre.cluster.ClusterStatus
 import br.painellivre.cluster.ManeuverView
@@ -200,6 +201,7 @@ class LauncherActivity : AppCompatActivity() {
                     }
                 }
                 launch { ClusterService.status.collect { renderCluster(it); syncGuide() } }
+                launch { ClusterActivity.panelMapVisible.collect { syncGuide() } }
                 launch { MediaRepository.now.collect { renderMedia(it) } }
                 launch { WeatherRepository.weather.collect { renderWeather(it) } }
                 launch { VehicleTelemetry.observe(this@LauncherActivity).collect { renderTelemetry(it) } }
@@ -1138,7 +1140,7 @@ class LauncherActivity : AppCompatActivity() {
             NativeNavigation.route.value != null
         val now = CentralGuide.guidesOnCentral(
             prefs.clusterMode,
-            ClusterService.status.value is ClusterStatus.Active,
+            ClusterService.status.value is ClusterStatus.Active && ClusterActivity.panelMapVisible.value,
             native,
         )
         if (now && !wasGuiding) {

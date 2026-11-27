@@ -43,6 +43,8 @@ import br.painellivre.util.AppLog
 import br.painellivre.util.Prefs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.takeWhile
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -137,6 +139,7 @@ open class ClusterActivity : ComponentActivity() {
         if (!preview) {
             instance?.get()?.takeIf { it !== this }?.finish()
             instance = WeakReference(this)
+            _panelMapVisible.value = false
             runningOnDisplay = displayId
             runningTaskId = taskId
             AppLog.i("Tela do painel aberta no display $displayId (tarefa $taskId)")
@@ -209,6 +212,7 @@ open class ClusterActivity : ComponentActivity() {
                 launch {
                     PanelMenuWatcher.layouts(this@ClusterActivity).collect {
                         menuFrame.apply(it)
+                        if (instance?.get() === this@ClusterActivity) _panelMapVisible.value = it.showMap
                         carView.alpha = if (it.showCar) 1f else 0f
                         // Simples mostra somente manobra/chegada, mesmo se os dados mudarem depois.
                         telemetryCard.alpha = if (it.showMap) 1f else 0f
@@ -782,6 +786,7 @@ open class ClusterActivity : ComponentActivity() {
 
     override fun onStop() {
         started = false
+        if (instance?.get() === this) _panelMapVisible.value = false
         if (framePosted) { choreographer.removeFrameCallback(frameCallback); framePosted = false }
         if (::mapView.isInitialized) mapView.onStop()
         super.onStop()
@@ -805,6 +810,7 @@ open class ClusterActivity : ComponentActivity() {
         if (::mapView.isInitialized) mapView.onDestroy()
         if (instance?.get() === this) {
             instance = null
+            _panelMapVisible.value = false
             runningOnDisplay = null
             runningTaskId = null
         }
@@ -833,6 +839,9 @@ open class ClusterActivity : ComponentActivity() {
         @Volatile var renderFpsCap = 0
             private set
         private var instance: WeakReference<ClusterActivity>? = null
+        private val _panelMapVisible = MutableStateFlow(false)
+        /** Visibilidade no display do painel, fornecida por quem já aplica o menu. */
+        val panelMapVisible = _panelMapVisible.asStateFlow()
 
         fun finishInstance() {
             val a = instance?.get() ?: return

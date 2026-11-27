@@ -11,6 +11,7 @@ import br.painellivre.nav.search.PlaceQuery
 import br.painellivre.nav.search.PlaceRank
 import br.painellivre.nav.search.PlaceSearchResult
 import br.painellivre.nav.search.bbox
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -43,17 +44,17 @@ class PlaceSearchTest {
         assertEquals("Rua Augusta, 1500", list[1].name)
     }
 
-    @Test fun textoPedeViesBboxEQuatroCasas() {
+    @Test fun textoPedeViesEUsaDuasCasasNaPosicaoEDerivaABboxDela() {
         val url = PhotonSearch.url("Avenida Paulista", nearLat, nearLon, PhotonSearch.TEXT_RADIUS_KM, null)
         assertTrue(url.startsWith("https://photon.komoot.io/api/?"))
         assertTrue(url.contains("q=Avenida+Paulista") || url.contains("q=Avenida%20Paulista"))
-        assertTrue(url.contains("lat=-23.5505"))
-        assertTrue(url.contains("lon=-46.6333"))
+        assertTrue(url.contains("&lat=-23.55&lon=-46.63&"))
         assertTrue(url.contains("location_bias_scale=1"))
         assertTrue(url.contains("zoom=15"))
+        val roundedCenter = PhotonSearch.url("Avenida Paulista", -23.55, -46.63, PhotonSearch.TEXT_RADIUS_KM, null)
+        assertEquals(roundedCenter, url)
         assertTrue(url.contains("bbox="))
         assertTrue(url.contains("lang=pt"))
-        assertFalse(url.contains("-23.55051"))
         assertFalse(url.contains("osm_tag="))
     }
 
@@ -69,9 +70,7 @@ class PlaceSearchTest {
         assertTrue(url.startsWith("https://overpass-api.de/api/interpreter?data="))
         assertTrue(url.contains("fuel"))
         assertTrue(url.contains("around"))
-        assertTrue(url.contains("-23.5505"))
-        assertTrue(url.contains("-46.6333"))
-        assertFalse(url.contains("-23.55051"))
+        assertEquals(OverpassSearch.url(PlaceCategory.FUEL, -23.55, -46.63), url)
         assertTrue(OverpassSearch.url(PlaceCategory.PARKING, nearLat, nearLon).contains("parking"))
         assertTrue(OverpassSearch.url(PlaceCategory.CHARGING, nearLat, nearLon).contains("charging_station"))
     }
@@ -202,6 +201,51 @@ class PlaceSearchTest {
         assertTrue(minLat < -23.55 && maxLat > -23.55)
         assertTrue(minLon < -46.63 && maxLon > -46.63)
         assertTrue(maxLat - minLat < 0.6)
+    }
+
+    @Test fun overpassVazioValidoNaoUsaReserva() = runBlocking {
+        val urls = mutableListOf<String>()
+        val search = scripted { url, _ ->
+            urls += url
+            """{"elements":[]}"""
+        }
+        assertEquals(PlaceSearchResult.Status.EMPTY,
+            search.search(PlaceQuery("posto", nearLat, nearLon, PlaceCategory.FUEL)).status)
+        assertTrue(urls.single().startsWith(OverpassSearch.ENDPOINT))
+    }
+
+    @Test fun falhasNoCorpoDoOverpassUsamPhoton() = runBlocking {
+        for (invalid in listOf("""{"remark":"runtime error: timeout","elements":[]}""",
+            """{"elements":[{"lat":"inválido","lon":-46.63}]}""")) {
+            val urls = mutableListOf<String>()
+            val search = scripted { url, _ ->
+                urls += url
+                if (url.startsWith(OverpassSearch.ENDPOINT)) invalid else """{"features":[]}"""
+            }
+            assertEquals(PlaceSearchResult.Status.EMPTY,
+                search.search(PlaceQuery("posto", nearLat, nearLon, PlaceCategory.FUEL)).status)
+            assertEquals(2, urls.size)
+            assertTrue(urls.last().startsWith(PhotonSearch.ENDPOINT))
+        }
+    }
+
+    @Test fun envelopeInvalidoDoPhotonFicaIndisponivel() = runBlocking {
+        val search = scripted { _, _ -> "{}" }
+        assertEquals(PlaceSearchResult.Status.UNAVAILABLE, search.search(PlaceQuery("padaria")).status)
+    }
+
+    @Test fun cancelamentoDoOverpassNaoDisparaPhoton() = runBlocking {
+        val urls = mutableListOf<String>()
+        val search = scripted { url, _ ->
+            urls += url
+            throw CancellationException()
+        }
+        try {
+            search.search(PlaceQuery("posto", nearLat, nearLon, PlaceCategory.FUEL))
+            fail("O cancelamento precisa chegar à tela")
+        } catch (_: CancellationException) {
+            assertTrue(urls.single().startsWith(OverpassSearch.ENDPOINT))
+        }
     }
 
     @Test fun provedorHereEncaixaNaMesmaInterface() = runBlocking {

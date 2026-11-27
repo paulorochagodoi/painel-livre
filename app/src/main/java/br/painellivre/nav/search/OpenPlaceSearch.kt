@@ -1,6 +1,7 @@
 package br.painellivre.nav.search
 
 import br.painellivre.nav.Place
+import kotlinx.coroutines.CancellationException
 import org.json.JSONObject
 import java.net.URLEncoder
 import java.util.Locale
@@ -11,7 +12,7 @@ import kotlin.math.sqrt
 
 /**
  * Busca aberta, sem chave: Photon para endereço e Overpass para categoria perto do carro.
- * A posição sai com 4 casas (~11 m).
+ * A posição sai arredondada a 0,01°. A ordenação local usa a posição original.
  *
  * A instância pública do Overpass recebe no máximo um pedido a cada
  * [minOsmIntervalMs]. Photon não entra nesse intervalo (a tela já espera entre teclas).
@@ -32,7 +33,7 @@ class OpenPlaceSearch(
         val lon = query.nearLon
         if (category != null && lat != null && lon != null && osmAllowed()) {
             markOsm()
-            val body = runCatching { fetch(OverpassSearch.url(category, lat, lon), OSM_AGENT) }.getOrNull()
+            val body = fetchBody(OverpassSearch.url(category, lat, lon), OSM_AGENT)
             val parsed = body?.let { OverpassSearch.parse(it, category.fallbackName) }
             if (parsed != null) {
                 val places = PlaceRank.nearest(parsed, lat, lon).take(query.limit)
@@ -71,11 +72,19 @@ class OpenPlaceSearch(
         osmTag: String?,
         limit: Int,
     ): PlaceSearchResult? {
-        val body = runCatching { fetch(PhotonSearch.url(text, lat, lon, radiusKm, osmTag), PHOTON_AGENT) }.getOrNull()
+        val body = fetchBody(PhotonSearch.url(text, lat, lon, radiusKm, osmTag), PHOTON_AGENT)
             ?: return null
         val parsed = runCatching { PhotonSearch.parse(body) }.getOrNull() ?: return null
         val places = PlaceRank.nearest(parsed, lat, lon).take(limit)
         return PlaceSearchResult(places, if (places.isEmpty()) PlaceSearchResult.Status.EMPTY else PlaceSearchResult.Status.OK)
+    }
+
+    private suspend fun fetchBody(url: String, agent: String): String? = try {
+        fetch(url, agent)
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (_: Exception) {
+        null
     }
 
     private fun osmAllowed() = lastOsmMs?.let { nowMs() - it >= minOsmIntervalMs } ?: true
@@ -87,7 +96,7 @@ class OpenPlaceSearch(
     }
 }
 
-/** Photon (komoot), GeoJSON. Sem chave. Viés com 4 casas e bbox opcional. */
+/** Photon (komoot), GeoJSON. Sem chave. Viés com duas casas e bbox opcional. */
 object PhotonSearch {
     const val ENDPOINT = "https://photon.komoot.io/api/"
     const val TEXT_RADIUS_KM = 25.0
@@ -98,9 +107,11 @@ object PhotonSearch {
             .append("?q=").append(urlEncode(text))
             .append("&limit=15&lang=pt")
         if (lat != null && lon != null) {
-            b.append("&lat=").append(fmt(lat)).append("&lon=").append(fmt(lon))
+            val la = requestCoordinate(lat)
+            val lo = requestCoordinate(lon)
+            b.append("&lat=").append(la).append("&lon=").append(lo)
             b.append("&location_bias_scale=1&zoom=15")
-            if (radiusKm != null) b.append("&bbox=").append(bbox(lat, lon, radiusKm))
+            if (radiusKm != null) b.append("&bbox=").append(bbox(la.toDouble(), lo.toDouble(), radiusKm))
         }
         // Tag fixa (amenity:fuel etc.). Os dois-pontos ficam literais, como a API do Photon pede.
         if (!osmTag.isNullOrBlank()) b.append("&osm_tag=").append(osmTag)
@@ -108,10 +119,13 @@ object PhotonSearch {
     }
 
     fun parse(body: String): List<Place> {
-        val features = JSONObject(body).optJSONArray("features") ?: return emptyList()
+        val features = JSONObject(body).getJSONArray("features")
         return (0 until features.length()).mapNotNull { i ->
             val f = features.getJSONObject(i)
             val c = f.getJSONObject("geometry").getJSONArray("coordinates")
+            val lat = c.getDouble(1)
+            val lon = c.getDouble(0)
+            require(validCoordinates(lat, lon))
             val p = f.getJSONObject("properties")
             val street = listOfNotNull(p.optString("street").ifEmpty { null }, p.optString("housenumber").ifEmpty { null })
                 .joinToString(", ")
@@ -122,7 +136,7 @@ object PhotonSearch {
                 p.optString("city").ifEmpty { null },
                 p.optString("state").ifEmpty { null },
             ).distinct().joinToString(" · ")
-            Place(name, area, c.getDouble(1), c.getDouble(0))
+            Place(name, area, lat, lon)
         }.distinctBy { "${it.name}|${it.address}" }
     }
 }
@@ -134,8 +148,8 @@ object OverpassSearch {
     const val RADIUS_M = 8_000
 
     fun url(category: PlaceCategory, lat: Double, lon: Double): String {
-        val la = fmt(lat)
-        val lo = fmt(lon)
+        val la = requestCoordinate(lat)
+        val lo = requestCoordinate(lon)
         val q = "[out:json][timeout:15];(" +
             "node[\"${category.osmKey}\"=\"${category.osmValue}\"](around:$RADIUS_M,$la,$lo);" +
             "way[\"${category.osmKey}\"=\"${category.osmValue}\"](around:$RADIUS_M,$la,$lo);" +
@@ -143,23 +157,23 @@ object OverpassSearch {
         return "$ENDPOINT?data=${urlEncode(q)}"
     }
 
-    /** null quando a resposta não é um JSON de elementos (erro ou página HTML). Lista vazia é "não há ponto". */
-    fun parse(body: String, fallbackName: String): List<Place>? {
-        val root = runCatching { JSONObject(body) }.getOrNull() ?: return null
-        if (!root.has("elements")) return null
-        val elements = root.optJSONArray("elements") ?: return emptyList()
-        return (0 until elements.length()).mapNotNull { i ->
+    /** null para falha do provedor, inclusive erros informados no corpo de uma resposta HTTP 200. */
+    fun parse(body: String, fallbackName: String): List<Place>? = runCatching {
+        val root = JSONObject(body)
+        if (!root.isNull("remark") && root.optString("remark").isNotBlank()) return@runCatching null
+        val elements = root.getJSONArray("elements")
+        (0 until elements.length()).map { i ->
             val e = elements.getJSONObject(i)
             val tags = e.optJSONObject("tags") ?: JSONObject()
             val (lat, lon) = when {
                 e.has("lat") && e.has("lon") -> e.getDouble("lat") to e.getDouble("lon")
                 e.optJSONObject("center") != null -> {
                     val c = e.getJSONObject("center")
-                    c.optDouble("lat") to c.optDouble("lon")
+                    c.getDouble("lat") to c.getDouble("lon")
                 }
-                else -> return@mapNotNull null
+                else -> error("Elemento do Overpass sem posição")
             }
-            if (!lat.isFinite() || !lon.isFinite()) return@mapNotNull null
+            require(validCoordinates(lat, lon))
             val name = tags.optString("name").ifEmpty {
                 tags.optString("brand").ifEmpty { tags.optString("operator").ifEmpty { fallbackName } }
             }
@@ -174,7 +188,7 @@ object OverpassSearch {
             ).distinct().joinToString(" · ")
             Place(name, area, lat, lon)
         }
-    }
+    }.getOrNull()
 }
 
 /** Mais perto primeiro. Sem posição, mantém a ordem do provedor. */
@@ -194,12 +208,16 @@ object PlaceRank {
     }
 }
 
-internal fun fmt(value: Double) = String.format(Locale.ROOT, "%.4f", value)
+private fun validCoordinates(lat: Double, lon: Double) = lat in -90.0..90.0 && lon in -180.0..180.0
+
+private fun requestCoordinate(value: Double) = String.format(Locale.ROOT, "%.2f", value)
+
+private fun fmt(value: Double) = String.format(Locale.ROOT, "%.4f", value)
 
 internal fun bbox(lat: Double, lon: Double, radiusKm: Double): String {
     val dLat = radiusKm / 111.32
     val dLon = radiusKm / (111.32 * cos(Math.toRadians(lat)).coerceAtLeast(0.2))
-    return "${fmt(lon - dLon)},${fmt(lat - dLat)},${fmt(lon + dLon)},${fmt(lat + dLat)}"
+    return listOf(lon - dLon, lat - dLat, lon + dLon, lat + dLat).joinToString(",", transform = ::requestCoordinate)
 }
 
 private fun urlEncode(value: String) = URLEncoder.encode(value, "UTF-8")

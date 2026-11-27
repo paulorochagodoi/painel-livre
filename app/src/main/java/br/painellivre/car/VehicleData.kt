@@ -27,7 +27,7 @@ object VehicleData {
             "Combustível: ${fuelPercent?.let { "$it %" } ?: "indisponível"}",
             "Autonomia a combustível: ${fuelRangeKm?.let { Units.distanceKm(it.toDouble(), units) } ?: "indisponível"}",
             "Hodômetro: ${odometerKm?.let { Units.distanceKm(it.toDouble(), units) } ?: "indisponível"}",
-            "Portas/travas: não lidas pelo SDK (ver a leitura pelo ADB local, issue #16)",
+            "Portas/travas: indisponíveis sem getters nomeados",
             error ?: "Leituras estatísticas disponíveis",
         ).joinToString("\n")
         val isEmpty get() = listOf(batteryPercent, evRangeKm, fuelPercent, fuelRangeKm, odometerKm).all { it == null }

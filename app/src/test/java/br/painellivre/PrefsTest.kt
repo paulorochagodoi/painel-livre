@@ -119,12 +119,7 @@ class PrefsTest {
         assertFalse(p.telemetryPanel)
     }
 
-    @Test fun overridesOnlyApplyWhileDebugIsOn() {
-        assertEquals("", prefs(Prefs.KEY_TELEMETRY_OVERRIDES to "soc=1014:1:5").telemetryOverrides)
-        assertEquals(
-            "soc=1014:1:5",
-            prefs(Prefs.KEY_DEBUG_MODE to true, Prefs.KEY_TELEMETRY_OVERRIDES to "soc=1014:1:5").telemetryOverrides,
-        )
+    @Test fun mirrorNavCanBeEnabledExplicitly() {
         assertTrue(prefs(Prefs.KEY_MIRROR_NAV to true).mirrorNavApp)
     }
 
@@ -182,7 +177,6 @@ class PrefsTest {
         assertFalse(prefs(Prefs.KEY_TELEMETRY to false).telemetryEnabled)
         assertFalse(prefs(Prefs.KEY_TELEMETRY_PANEL to false).telemetryPanel)
         assertFalse(p.mirrorNavApp)
-        assertEquals("", p.telemetryOverrides)
         assertEquals(10, p.telemetryIntervalSec)
         assertTrue(prefs(Prefs.KEY_TELEMETRY to true).telemetryEnabled)
         assertTrue(prefs(Prefs.KEY_TELEMETRY_PANEL to true).telemetryPanel)

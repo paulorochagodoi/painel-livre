@@ -16,11 +16,7 @@ import br.painellivre.BuildConfig
 import br.painellivre.R
 import br.painellivre.adb.SelfAdb
 import br.painellivre.adb.SystemSetup
-import br.painellivre.car.TelemetryCatalog
-import br.painellivre.car.TelemetrySnapshot
-import br.painellivre.car.TelemetryText
 import br.painellivre.car.VehicleData
-import br.painellivre.car.VehicleTelemetry
 import br.painellivre.cluster.ClusterActivity
 import br.painellivre.cluster.ClusterController
 import br.painellivre.cluster.ClusterService
@@ -143,17 +139,12 @@ class DiagnosticsActivity : AppCompatActivity() {
         return sb.toString()
     }
 
-    /** O que o app vai fazer com o código de tamanho do painel na próxima ativação, e por quê. */
-    /** SDK (uid do app) e, se ligada, a leitura pelo ADB local (issue #16, só leitura). */
-    private suspend fun carText(): String {
-        val units = Prefs(this).units
-        val sdk = VehicleData.read(this).diagnosticText(units)
-        val adb = if (Prefs(this).telemetryEnabled) {
-            TelemetryText.diagnostic(VehicleTelemetry.sweep(this, TelemetryCatalog.POLLED), units)
-        } else TelemetrySnapshot.Status.OFF.label
-        return "$sdk\n\nPelo ADB local:\n$adb"
+    /** Dados disponíveis pelos getters nomeados do SDK BYD. */
+    private suspend fun carText(): String = withContext(Dispatchers.IO) {
+        VehicleData.read(this@DiagnosticsActivity).diagnosticText(Prefs(this@DiagnosticsActivity).units)
     }
 
+    /** O que o app vai fazer com o código de tamanho do painel na próxima ativação, e por quê. */
     private fun panelSizeInfo(): String {
         val c = ClusterController(this)
         val p = Prefs(this)

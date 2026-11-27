@@ -6,33 +6,24 @@ A v0.4.1 foi a primeira instalada e testada no carro (23/10/2026); as demais val
 
 ## 0.5.10 (versionCode 16) — integração local para teste
 
-APK `PainelLivre-v0.5.10-release.apk`, gerado do commit `9bac681d53b5f2c35ffdb5bb4f03cb7e7bebe04e`.
-SHA-256 `2e5b94b4fc11ec122460dbbe13233ea51d131c32f92f983bb73465540223676b`.
-
-Integra unidades, guia e busca da central, e telemetria somente leitura sobre a prévia 0.5.8.
-O banner, as próximas manobras e a autonomia do painel seguem a unidade escolhida. As notas
-abaixo preservam os resultados individuais de cada PR.
+Integra unidades, guia e busca da central, manobras por notificação e o balão de controles
+publicado na prévia 0.5.9, sobre a base da prévia 0.5.8. O banner, as próximas manobras e a
+autonomia do painel seguem a unidade escolhida. Ao girar a tela, a central conserva o balão
+aberto, a categoria de busca e a posição e o zoom quando o mapa foi ajustado manualmente.
 
 ### Telemetria e manobras no painel (issues #6, #16 e #24)
 
-- **Telemetria só leitura** pelo `autoservice` (transações 5 e 7), o mesmo canal do `sendInfo`.
-  Bateria, tanque, alcance e portas entram no cartão da central e, sem alerta, numa linha no painel.
-  Se o endereço principal vier `0xffffd8e5` ou outra sentinela, o valor fica indisponível — nunca zero
-  nem "fechado". O SOC dá prioridade ao endereço principal e pode usar o fid do outro protocolo.
-  O endereço do BMS `0x44700028` fica no debug como valor bruto enquanto a escala estiver sem
-  confirmação. Porta, trava e tampa não têm endereço alternativo.
-- A leitura e o aviso no painel passam a vir ligados quando a preferência está ausente. A migração
-  preserva as escolhas já registradas. O modo de debug aceita
-  `soc=1014:0x4A505038:7` (transação 6 é ignorada) e grava no log a linha
-  `Telemetria: bateria … · tanque … · portas …`.
+- A telemetria, o Diagnóstico e o debug usam somente os getters nomeados do SDK BYD. Bateria,
+  tanque e autonomia aparecem quando disponíveis. Sem um getter autorizado ou permissão, o
+  campo fica indisponível. Configurações antigas de endereços são ignoradas.
+- A migração preserva escolhas de leitura e exibição. O comando fixo de leitura do menu do
+  painel mantém sua exceção documentada no AGENTS.md.
+- Sem um getter nomeado de marcha, a proteção existente rejeita ações que exigem confirmação de P.
+  A releitura dos comandos sem getter também fica indisponível.
 - **Rota no painel:** Maps e Waze ficam na central. O `ClusterActivity` desenha seta, distância e
   próxima manobra a partir da notificação (`EXTRA_TEXT_LINES` inclusive). Mover o app para o display
   sem toque só com o interruptor experimental, desligado por padrão.
   O log e o Diagnóstico usam apenas fonte, estado e tipo de manobra.
-- Comandos da 0.5.7 (clima, bancos, porta-malas, `send` sem esperar releitura, `sendInfo` 0/16/18/35)
-  seguem iguais. Vidros e teto continuam sem escrita.
-- Testes JVM: 274 passando antes da mudança; 294 passando depois (0 falhas nos dois). APK debug
-  `PainelLivre-v0.5.7-debug.apk` compilado. Sem teste no carro.
 
 ### Guia na central e busca de lugares perto (issue #26)
 

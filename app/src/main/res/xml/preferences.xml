@@ -201,7 +201,7 @@
         <SwitchPreferenceCompat
             app:key="telemetry"
             app:title="Ler dados do carro"
-            app:summary="Portas, bateria, tanque, alcance, clima, bancos, pneus e carga, pelo ADB da central. Só leitura: o app não muda nada no carro. Valores ainda a confirmar no carro."
+            app:summary="Bateria, tanque e autonomia pelos getters disponíveis no SDK BYD. Quando um dado não está disponível, o app deixa o campo sem valor."
             app:defaultValue="true"
             app:iconSpaceReserved="false" />
         <ListPreference
@@ -216,7 +216,7 @@
         <SwitchPreferenceCompat
             app:key="telemetry_panel"
             app:title="Aviso no painel"
-            app:summary="No mapa do painel: porta aberta, tampa ou carga. Sem alerta, mostra bateria, alcance e tanque."
+            app:summary="No mapa do painel, mostra bateria, autonomia e tanque quando disponíveis."
             app:defaultValue="true"
             app:dependency="telemetry"
             app:iconSpaceReserved="false" />
@@ -249,12 +249,6 @@
             app:title="Modo de debug"
             app:summary="Registra o que a central avisa (settings, propriedades, broadcasts, telefone) para descobrir o menu do painel. Deixe desligado no dia a dia."
             app:defaultValue="false"
-            app:iconSpaceReserved="false" />
-        <EditTextPreference
-            app:key="telemetry_overrides"
-            app:dependency="debug_mode"
-            app:title="Endereços de leitura (debug)"
-            app:summary="Só com o modo de debug. Ex.: soc=1014:0x4A505038:7. Transação 6 é ignorada. Chaves do catálogo, separadas por vírgula."
             app:iconSpaceReserved="false" />
         <Preference
             app:key="debug_open"

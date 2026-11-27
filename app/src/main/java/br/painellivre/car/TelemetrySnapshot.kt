@@ -20,25 +20,26 @@ data class TelemetrySnapshot(
     enum class Status(val label: String) {
         OFF("Leitura dos dados do carro desligada (Ajustes)"),
         WAITING("Lendo os dados do carro…"),
-        OK("Dados do carro pelo ADB local"),
+        OK("Dados do carro pelo SDK BYD"),
         NO_ADB("Sem ADB local: não dá para ler os dados do carro"),
         NO_SERVICE("Esta central não tem o serviço de dados da BYD"),
         BLOCKED("Serviço de dados com interface desconhecida: leitura bloqueada por segurança"),
-        ERROR("Falha ao ler os dados do carro"),
+        ERROR("Dados do carro indisponíveis pelo SDK BYD"),
     }
 
     data class Reading(
         val signal: Signal,
         val fid: Int,
-        val reply: Autoservice.Reply,
+        val reply: Autoservice.Reply?,
         val value: Double?,
         val dev: Int = signal.dev,
         val tx: Int = signal.tx,
         /** true quando o valor veio de um endereço alternativo, não do principal. */
         val alternate: Boolean = false,
     ) {
-        /** Texto para o registro do debug: endereço, resposta crua e valor. */
+        /** Descreve uma leitura por getter ou uma resposta legada para análise offline. */
         fun debugLine(): String {
+            if (reply == null) return "${signal.label}: ${value?.let { TelemetryText.format(signal.kind, it) } ?: "indisponível"} (SDK BYD)"
             val raw = when (reply) {
                 is Autoservice.Reply.Value -> Autoservice.hex(reply.word) + " (${reply.word})"
                 is Autoservice.Reply.Failure -> "exceção ${Autoservice.hex(reply.status)}"

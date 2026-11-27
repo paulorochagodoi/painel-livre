@@ -143,7 +143,6 @@ class DebugActivity : AppCompatActivity() {
     /** Issue #16: lê uma vez todos os ids mapeados (só leitura) e registra para conferir no carro. */
     private fun readCar() {
         if (!DebugLog.enabled) { toast("Ligue o modo de debug em Ajustes"); return }
-        // A varredura não lança: falha de ADB/serviço vira uma linha no registro.
         lifecycleScope.launch { VehicleTelemetry.debugReadAll(this@DebugActivity) }
     }
 

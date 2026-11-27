@@ -148,6 +148,7 @@ class LauncherActivity : AppCompatActivity() {
     private var guiding = false
     private var wasGuiding = false
     private var guideFollow = true
+    private var restoredCamera: CameraPosition? = null
     private var lastProgress: RouteProgress? = null
 
     /** Desenho base 1280 × 720: 1 dp do layout = 1 px do desenho, em qualquer tela (AuraScale). */
@@ -176,6 +177,10 @@ class LauncherActivity : AppCompatActivity() {
         searchCategory = savedInstanceState?.getString(STATE_SEARCH_CATEGORY)?.let { saved ->
             PlaceCategory.entries.firstOrNull { it.name == saved }
         }
+        @Suppress("DEPRECATION")
+        restoredCamera = savedInstanceState?.getParcelable(STATE_NAV_CAMERA)
+        guideFollow = restoredCamera == null
+        wasGuiding = savedInstanceState?.getBoolean(STATE_GUIDING) == true
         setupNavPage()
         setupApps()
 
@@ -254,6 +259,8 @@ class LauncherActivity : AppCompatActivity() {
         outState.putInt(STATE_PAGE, page)
         outState.putString(STATE_PICK_MODE, pickMode)
         outState.putString(STATE_SEARCH_CATEGORY, searchCategory?.name)
+        outState.putBoolean(STATE_GUIDING, wasGuiding)
+        if (!guideFollow) outState.putParcelable(STATE_NAV_CAMERA, navMapLibre?.cameraPosition ?: restoredCamera)
         outState.putString(STATE_POPOVER, screen.open?.name)
         outState.putString(STATE_ANCHOR, screen.anchor?.name)
         super.onSaveInstanceState(outState)
@@ -1181,7 +1188,6 @@ class LauncherActivity : AppCompatActivity() {
             closePopover()
             if (page != PAGE_NAV) showPage(PAGE_NAV)
         }
-        if (!now) guideFollow = true
         guiding = now
         wasGuiding = now
         renderGuideBanner()
@@ -1472,6 +1478,10 @@ class LauncherActivity : AppCompatActivity() {
             m.uiSettings.isAttributionEnabled = false
             m.uiSettings.isLogoEnabled = false
             m.uiSettings.isCompassEnabled = false
+            restoredCamera?.let {
+                if (!guideFollow) m.moveCamera(CameraUpdateFactory.newCameraPosition(it))
+                restoredCamera = null
+            }
             m.addOnCameraMoveStartedListener { reason ->
                 if (reason == MapLibreMap.OnCameraMoveStartedListener.REASON_API_GESTURE) guideFollow = false
             }
@@ -1501,7 +1511,7 @@ class LauncherActivity : AppCompatActivity() {
             navCar?.rotation = 0f
             return
         }
-        if (guiding && !guideFollow) {
+        if (!guideFollow) {
             navCar?.visibility = View.INVISIBLE
             return
         }
@@ -1659,6 +1669,8 @@ class LauncherActivity : AppCompatActivity() {
         private const val STATE_POPOVER = "aura_popover"
         private const val STATE_ANCHOR = "aura_popover_anchor"
         private const val STATE_PICK_MODE = "aura_pick_mode"
+        private const val STATE_GUIDING = "aura_guiding"
+        private const val STATE_NAV_CAMERA = "aura_nav_camera"
         private const val STATE_SEARCH_CATEGORY = "aura_search_category"
         private val BR = Locale("pt", "BR")
 

@@ -3,7 +3,28 @@
 Atualizado: 2026-10-23. **Este leitor permanece somente leitura. Comandos separados em COMANDOS.md (rodada 3). Nenhum comando foi testado no carro.**
 O diagnóstico anterior da issue local contém algumas respostas reais; isso não valida o restante do catálogo.
 
-## Como o app lê
+## Leitura da integração 0.5.10
+
+O app lê bateria, combustível, autonomias e hodômetro pelos getters nomeados do SDK BYD
+em `VehicleData`. Valores ausentes, rejeitados ou fora da faixa ficam indisponíveis.
+O aviso opcional do painel e os cartões aproveitam os sinais compatíveis disponíveis.
+O Diagnóstico e o botão do debug consultam os mesmos getters. O polling usa o intervalo
+configurado e a migração mantém as escolhas existentes.
+
+O app ignora endereços salvos pelo debug antigo. O comando fixo do menu do painel é a única
+exceção de leitura por transação numérica, conforme o AGENTS.md. Sem getter autorizado para
+marcha, ações que exigem confirmação de P permanecem bloqueadas. A leitura real de portas,
+trava, clima, bancos, pneus e carga fica indisponível até haver getters nomeados comprovados.
+
+A seção histórica abaixo documenta o transporte e as amostras anteriores para análise offline.
+Os procedimentos de sondagem dessa seção foram desativados. Para validar a leitura atual, o
+dono pode comparar bateria, tanque, autonomia e hodômetro mostrados pelo app com a central
+original e registrar os getters indisponíveis. No emulador, use dados sintéticos e confira
+também a indisponibilidade com o SDK ausente.
+
+## Histórico da leitura e amostras de respostas
+
+### Como o leitor anterior funcionava
 
 - Caminho: `service call autoservice <tx> i32 <dispositivo> i32 <fid>` pelo ADB local (uid 2000), o mesmo
   canal do `sendInfo` do painel (`SelfAdb`). O uid do app não serve: as permissões `BYDAUTO_*_GET` não podem
@@ -203,7 +224,7 @@ O polling simulado não chama autoservice; **Ler dados do carro** no debug conti
 real, não uma simulação. Ao desligar a simulação, os dados falsos são apagados imediatamente.
 Capturas e conferência visual em emulador continuam pendentes nesta etapa.
 
-### No Song Plus, somente pelo dono
+### Procedimento anterior no Song Plus (desativado)
 
 1. Com carro parado em P, ligar a central e o ADB local pelo fluxo já existente. Não conceder
    permissões, alterar propriedades, executar setters ou experimentar números de transação.

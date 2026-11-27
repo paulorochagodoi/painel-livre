@@ -1,6 +1,7 @@
 package br.painellivre
 
 import br.painellivre.car.Autoservice
+import br.painellivre.car.command
 import br.painellivre.car.CarCommands
 import br.painellivre.cluster.ClusterController
 import kotlinx.coroutines.runBlocking

@@ -101,18 +101,12 @@ class Prefs internal constructor(private val sp: SharedPreferences) {
         editor.putInt("telemetry_migration", 1).commit()
     }
 
-    /** Ler dados do carro pelo `autoservice` via ADB local (issue #16). Ligado; só leitura. */
+    /** Ler dados do carro pelos getters do SDK BYD (issue #16). Ligado; só leitura. */
     val telemetryEnabled: Boolean get() = sp.getBoolean(KEY_TELEMETRY, true)
     /** Aviso no painel: porta/carga, ou bateria e alcance quando não há alerta. */
     val telemetryPanel: Boolean get() = sp.getBoolean(KEY_TELEMETRY_PANEL, true)
     /** Segundos entre leituras dos dados do carro (5–60). */
     val telemetryIntervalSec: Int get() = sp.getString(KEY_TELEMETRY_INTERVAL, "10")?.toIntOrNull()?.coerceIn(5, 60) ?: 10
-    /**
-     * Endereços extras do debug (`soc=1014:0x4A505038:7`). Ignorado com o modo de debug desligado,
-     * para um texto antigo não mudar a leitura normal.
-     */
-    val telemetryOverrides: String
-        get() = if (debugMode) sp.getString(KEY_TELEMETRY_OVERRIDES, "") ?: "" else ""
     /** Leva o app de navegação ao display do painel. Desligado: a manobra vem da notificação. */
     val mirrorNavApp: Boolean get() = sp.getBoolean(KEY_MIRROR_NAV, false)
 
@@ -186,7 +180,6 @@ class Prefs internal constructor(private val sp: SharedPreferences) {
         const val KEY_TELEMETRY = "telemetry"
         const val KEY_TELEMETRY_PANEL = "telemetry_panel"
         const val KEY_TELEMETRY_INTERVAL = "telemetry_interval"
-        const val KEY_TELEMETRY_OVERRIDES = "telemetry_overrides"
         const val KEY_MIRROR_NAV = "mirror_nav_app"
         const val KEY_UNIT_DISTANCE = "unit_distance"
         const val KEY_UNIT_SHORT = "unit_short"

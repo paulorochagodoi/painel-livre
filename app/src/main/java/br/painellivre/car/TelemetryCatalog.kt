@@ -71,7 +71,6 @@ object TelemetryCatalog {
         val alternates: List<Alternate> = emptyList(),
     ) {
         fun fidFor(protocol: Autoservice.Protocol) = if (protocol == Autoservice.Protocol.CAN && canFid != null) canFid else fid
-        fun command(fid: Int = this.fid) = Autoservice.command(tx, dev, fid)
     }
 
     /** Endereço extra, ainda só leitura (transação 5 ou 7). */

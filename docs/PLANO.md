@@ -700,13 +700,20 @@ As seções de cada issue no plano e as entradas do changelog foram reunidas.
 - `ClusterActivity` e `ClusterCue`: mantêm fonte, instrução e seta da notificação, com a unidade
   de manobra e distância restante escolhidas. O banner e as próximas manobras usam o mesmo conversor.
 - `TelemetrySnapshot` e `Prefs`: preservam as preferências de unidades e de telemetria, os
-  formatadores e a exclusão do endereço BMS sem escala confirmada. A autonomia usa unidades também
-  no cartão de energia do painel. A seleção de endereços e o lote de leitura seguem o #29 revisado.
+  formatadores. A autonomia usa unidades também no cartão de energia do painel.
 - A regressão de navegação valida o espelhamento experimental ligado e desligado. O padrão
   mantém Maps e Waze na central e usa as notificações para desenhar a manobra.
 
 O número 0.5.10 (16) evita a colisão com a prévia 0.5.9 (15) do balão de controles.
-A base desta integração continua sendo a 0.5.8; a correção do balão pertence a outra entrega.
+A revisão posterior aplicou o commit publicado de #35 (`c05b1ed3a5169c5f190a74f994b386b3bc86ea5f`).
+No conflito da Activity, preservamos as duas restaurações (balão e categoria) e o atalho que abre
+o mapa com uma rota guiada. O changelog reúne as duas versões e o Gradle conserva 0.5.10/16.
+A câmera manual restaura centro e zoom com a rota e a busca ao reconstruir a Activity.
+
+A revisão retirou as sondagens numéricas da telemetria, incluindo polling, Diagnóstico, debug,
+endereços gravados, fontes alternativas e releitura dos comandos. Apenas os getters nomeados
+conhecidos do SDK BYD alimentam a leitura real. O catálogo legado serve à simulação e aos testes
+offline. O comando fixo de leitura do menu do painel continua regido pelo AGENTS.md.
 
 No Android 10 offline, o display virtual passou por Cheio → Simples → Cheio → OFF → Cheio.
 Em Simples/OFF, banner e próxima manobra apareceram em pés. Em Cheio, ficou o resumo.
@@ -717,10 +724,21 @@ voltar à paisagem. Os dois endereços sintéticos ficaram salvos separadamente.
 [Guia em Simples](telas/integracao-guia-simples.png) · [Retorno a Cheio](telas/integracao-guia-cheio.png) ·
 [Casa em retrato](telas/integracao-casa-retrato.png) · [Trabalho em paisagem](telas/integracao-trabalho-paisagem.png)
 
-331 testes JVM sem falhas, `assembleDebug` e `lintRelease` sem erros (76 avisos).
-Busca e mapa online, rotação física, projeção real, telemetria do veículo e custo das consultas
-seguem pendentes.
+A primeira rodada da integração teve 331 testes JVM sem falhas, `assembleDebug` e `lintRelease`
+sem erros (76 avisos). Busca e mapa online, rotação física, projeção real e compatibilidade dos
+getters na central física seguem pendentes.
 
 Também conferimos no Android 10, com uma notificação sintética, a preservação de escolhas
 explícitas de telemetria e a ausência de rua e destino no Diagnóstico, no texto copiado
 e no log do app.
+
+
+Na revisão, os balões de Clima e Mídia apareceram sobre a rota em Android 10 offline. As duas
+rotações conservaram o centro, o zoom 13,25 e a busca. O provedor simulado recebeu o filtro de
+Estacionamento depois de ambas as trocas. Editar o campo voltou à consulta livre. Sem o SDK
+BYD, polling, leitura manual, releitura de marcha e debug ficaram indisponíveis mesmo com
+endereço antigo salvo.
+
+[Clima em paisagem](telas/integracao-controles-clima-paisagem.png) ·
+[Clima em retrato](telas/integracao-controles-clima-retrato.png) ·
+[Mídia em paisagem](telas/integracao-controles-midia-paisagem.png)

@@ -4,6 +4,12 @@ Os APKs de release são assinados com a chave local do projeto (`CN=Painel Livre
 certificado SHA-256 `7290204a…13d9`) e instalam um por cima do outro. Eles não ficam no repositório.
 A v0.4.1 foi a primeira instalada e testada no carro (23/10/2026); as demais validações foram no emulador (`docs/AMBIENTE.md`).
 
+## 0.5.12 (versionCode 18) — validação local dos controles de clima
+
+- Os oito controles têm configuração padrão ligada. O envio continua indisponível até comprovar
+  leitura permitida de estado e confirmação. A validação abrange as configurações individuais
+  e a rejeição sem envio ou releitura em cada um dos oito controles.
+
 ## 0.5.11 (versionCode 17) — diagnóstico local da climatização
 
 APK de teste local gerado do commit `8d32912f4a3b99d258382e18361bd14c58c52593`.

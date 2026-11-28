@@ -756,3 +756,10 @@ confirma a escala nem autoriza habilitar um controle.
 No Android 10 offline, a tela exibiu oito leituras indisponíveis sem o SDK. O teste sintético
 confirmou uma chamada de cada getter permitido, zero chamadas com argumentos não confirmados
 e zero chamadas de envio. [Captura do diagnóstico](telas/diagnostico-clima-android10.png)
+
+## Verificação dos controles de clima 0.5.12
+
+Comparação com a prévia 0.5.9 confirmada pelo dono. Os oito controles já têm preferência
+ligada por padrão. A validação local cobre cada configuração padrão, a possibilidade de
+desligá-la individualmente e a barreira de envio quando falta releitura permitida.
+As lacunas de leitura constam em [Comandos](COMANDOS.md).

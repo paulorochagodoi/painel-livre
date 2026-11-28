@@ -45,6 +45,16 @@ class PrefsTest {
         } as SharedPreferences
     }
 
+    @Test fun preferenciasPadraoPermitemOsOitoControlesDeClima() {
+        val fresh = prefs()
+        assertTrue(fresh.carCommandsEnabled)
+        for (key in listOf("ac_temp_driver", "ac_temp_pass", "ac_fan", "ac_on",
+            "ac_compressor", "ac_auto", "ac_recirc", "ac_defrost")) {
+            assertTrue(key, fresh.carCommandAllowed(key))
+            assertFalse(key, prefs("car_command_$key" to false).carCommandAllowed(key))
+        }
+    }
+
     @Test fun migracaoUnicaLigaSomenteComandosComEvidencia() {
         for (old in listOf(emptyMap(), mapOf("car_commands_enabled" to false, "car_command_ac_on" to false))) {
             val data = old.mapValues<String, Boolean, Any?> { it.value }.toMutableMap()

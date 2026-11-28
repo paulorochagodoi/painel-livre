@@ -91,6 +91,22 @@ class CarCommandsTest {
         assertTrue(p.sends.isEmpty())
     }
 
+    @Test fun oitoControlesDeClimaSemGetterPermitidoNaoEnviamNemReleem() = runBlocking {
+        val keys = setOf("ac_temp_driver", "ac_temp_pass", "ac_fan", "ac_on",
+            "ac_compressor", "ac_auto", "ac_recirc", "ac_defrost")
+        val specs = CarCommands.CATALOG.filter { it.key in keys }
+        assertEquals(keys, specs.map { it.key }.toSet())
+        for (spec in specs) {
+            val port = Fake().apply {
+                readbackAvailable = CarCommandRuntime.canReadBack(spec.key)
+            }
+            val result = CarCommands(port).send(spec.key, spec.min) as CarCommands.Outcome.Done
+            assertTrue(spec.key, result.message.contains("releitura indisponível"))
+            assertEquals(spec.key, 0, port.reads)
+            assertTrue(spec.key, port.sends.isEmpty())
+        }
+    }
+
     @Test fun noPhysicalCommandHasAReadbackInTheCurrentSdk() {
         val specs = CarCommands.CATALOG.filter { it.confirmed && !it.key.startsWith("media_") }
         assertTrue(specs.isNotEmpty())

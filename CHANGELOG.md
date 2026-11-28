@@ -6,6 +6,9 @@ A v0.4.1 foi a primeira instalada e testada no carro (23/10/2026); as demais val
 
 ## 0.5.11 (versionCode 17) — diagnóstico local da climatização
 
+APK de teste local gerado do commit `8d32912f4a3b99d258382e18361bd14c58c52593`.
+SHA-256 `21aad57d779e524d3a04fa33622834d91d6fd7fa703fa31d93d6ee3974bc717f`. Certificado igual ao da prévia 0.5.8.
+
 - **Diagnóstico → Leitura do ar-condicionado** faz uma consulta quando o botão é tocado.
   Mostra os retornos brutos de cinco getters nomeados do SDK e indica recusa de permissão
   ou indisponibilidade. Temperaturas por zona e desembaçador dianteiro aguardam os argumentos.

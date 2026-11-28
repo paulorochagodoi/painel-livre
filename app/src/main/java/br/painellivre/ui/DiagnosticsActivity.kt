@@ -17,6 +17,7 @@ import br.painellivre.R
 import br.painellivre.adb.SelfAdb
 import br.painellivre.adb.SystemSetup
 import br.painellivre.car.CarCommandRuntime
+import br.painellivre.car.ClimateDiagnostic
 import br.painellivre.car.VehicleData
 import br.painellivre.cluster.ClusterActivity
 import br.painellivre.cluster.ClusterController
@@ -65,6 +66,9 @@ class DiagnosticsActivity : AppCompatActivity() {
         button("Simular rota") { ClusterService.start(this, ClusterService.ACTION_SIMULATE); append("→ simulação alternada") }
         button("Conceder permissões") { runCatchingShow { SystemSetup.grantAll(this) } }
         button("Dados do carro") { runCatchingShow { withContext(Dispatchers.IO) { carText() } } }
+        button("Leitura do ar-condicionado") {
+            runCatchingShow { withContext(Dispatchers.IO) { ClimateDiagnostic.read(this@DiagnosticsActivity) } }
+        }
         button("Navegação atual") { append(NavRepository.state.value.diagnosticSummary()) }
         button("Liberar comandos individuais") {
             val settings = br.painellivre.util.Prefs(this)

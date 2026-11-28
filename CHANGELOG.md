@@ -4,6 +4,14 @@ Os APKs de release são assinados com a chave local do projeto (`CN=Painel Livre
 certificado SHA-256 `7290204a…13d9`) e instalam um por cima do outro. Eles não ficam no repositório.
 A v0.4.1 foi a primeira instalada e testada no carro (23/10/2026); as demais validações foram no emulador (`docs/AMBIENTE.md`).
 
+## 0.5.11 (versionCode 17) — diagnóstico local da climatização
+
+- **Diagnóstico → Leitura do ar-condicionado** faz uma consulta quando o botão é tocado.
+  Mostra os retornos brutos de cinco getters nomeados do SDK e indica recusa de permissão
+  ou indisponibilidade. Temperaturas por zona e desembaçador dianteiro aguardam os argumentos.
+- O diagnóstico usa as permissões normais do app. Os controles físicos continuam bloqueados
+  quando falta estado válido ou releitura permitida.
+
 ## 0.5.10 (versionCode 16) — integração local para teste
 
 APK `PainelLivre-v0.5.10-release.apk`, gerado do commit `8441aeb3963eb6d56fbe6e223354b379f55dd431`.

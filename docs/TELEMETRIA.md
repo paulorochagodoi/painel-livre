@@ -3,6 +3,19 @@
 Atualizado: 2026-10-23. **Este leitor permanece somente leitura. Comandos separados em COMANDOS.md (rodada 3). Nenhum comando foi testado no carro.**
 O diagnóstico anterior da issue local contém algumas respostas reais; isso não valida o restante do catálogo.
 
+## Diagnóstico local de climatização 0.5.11
+
+Em **Diagnóstico → Leitura do ar-condicionado**, um toque coleta uma amostra dos getters
+nomeados, sob os privilégios normais do app. A lista é fixa: energia, ventilador, AUTO,
+recirculação e compressor. Temperaturas do motorista e passageiro e desembaçador dianteiro
+aparecem como indisponíveis, pois os argumentos dos getters ainda precisam ser confirmados.
+
+Compare cada linha com o estado que a tela original do clima já mostra no mesmo momento.
+Registre a versão da central, o estado observado e o retorno bruto ou a recusa. Repita a
+observação em outro estado já existente para distinguir os valores. Uma amostra só indica que
+houve retorno. A escala, os códigos de erro e a capacidade de confirmar um comando continuam em
+aberto. Essa amostra não é usada pela telemetria periódica nem pelo executor de comandos.
+
 ## Leitura da integração 0.5.10
 
 O app lê bateria, combustível, autonomias e hodômetro pelos getters nomeados do SDK BYD

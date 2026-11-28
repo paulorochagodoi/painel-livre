@@ -745,3 +745,14 @@ endereço antigo salvo.
 
 A revisão passou 344 testes JVM, `assembleDebug`, `assembleRelease` e `lintRelease`
 (0 erros, 76 avisos). O APK foi verificado com o certificado da prévia 0.5.8.
+
+## Diagnóstico local de climatização 0.5.11
+
+Comparar os retornos brutos dos getters nomeados com estados já visíveis na central original,
+conforme [Telemetria](TELEMETRIA.md). Primeiro confirmar o significado dos argumentos de cada
+zona de temperatura e do desembaçador dianteiro. Dispor de um retorno bruto isolado não
+confirma a escala nem autoriza habilitar um controle.
+
+No Android 10 offline, a tela exibiu oito leituras indisponíveis sem o SDK. O teste sintético
+confirmou uma chamada de cada getter permitido, zero chamadas com argumentos não confirmados
+e zero chamadas de envio. [Captura do diagnóstico](telas/diagnostico-clima-android10.png)

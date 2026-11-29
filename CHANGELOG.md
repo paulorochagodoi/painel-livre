@@ -6,6 +6,9 @@ A v0.4.1 foi a primeira instalada e testada no carro (23/10/2026); as demais val
 
 ## 0.5.13 (versionCode 19) — recuperação local da base 0.5.9
 
+APK de recuperação gerado do commit `73628ee4d6e0eb42b84c070c71c0a5891598bfdd`.
+SHA-256 `b1fac9a3151c053c7f6667c74eb1938cf5f94029a8de0fded95d4665bfb0988b`. Certificado igual ao da prévia publicada 0.5.9.
+
 - Retoma a navegação, a busca Photon e o fluxo de mapa, balões, mídia e rotação
   da prévia 0.5.9 sobre o mesmo pacote e manifesto. A versão permite atualizar a 0.5.12.
 - Preserva as preferências e os lugares existentes. As unidades configuradas ficam gravadas

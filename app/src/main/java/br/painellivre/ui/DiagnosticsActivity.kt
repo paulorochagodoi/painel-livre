@@ -16,11 +16,9 @@ import br.painellivre.BuildConfig
 import br.painellivre.R
 import br.painellivre.adb.SelfAdb
 import br.painellivre.adb.SystemSetup
-import br.painellivre.car.TelemetryCatalog
-import br.painellivre.car.TelemetrySnapshot
-import br.painellivre.car.TelemetryText
+import br.painellivre.car.CarCommandRuntime
+import br.painellivre.car.ClimateDiagnostic
 import br.painellivre.car.VehicleData
-import br.painellivre.car.VehicleTelemetry
 import br.painellivre.cluster.ClusterActivity
 import br.painellivre.cluster.ClusterController
 import br.painellivre.cluster.ClusterService
@@ -68,20 +66,35 @@ class DiagnosticsActivity : AppCompatActivity() {
         button("Simular rota") { ClusterService.start(this, ClusterService.ACTION_SIMULATE); append("→ simulação alternada") }
         button("Conceder permissões") { runCatchingShow { SystemSetup.grantAll(this) } }
         button("Dados do carro") { runCatchingShow { withContext(Dispatchers.IO) { carText() } } }
-        button("Navegação atual") { append(NavRepository.state.value.let { "ativa=${it.active} fonte=${it.sourceLabel}\n${it.nav}" }) }
+        button("Leitura do ar-condicionado") {
+            runCatchingShow { withContext(Dispatchers.IO) { ClimateDiagnostic.read(this@DiagnosticsActivity) } }
+        }
+        button("Navegação atual") { append(NavRepository.state.value.diagnosticSummary()) }
         button("Liberar comandos individuais") {
             val settings = br.painellivre.util.Prefs(this)
             val specs = br.painellivre.car.CarCommands.CATALOG
             val prefs = androidx.preference.PreferenceManager.getDefaultSharedPreferences(this)
+            val available = specs.map {
+                it.confirmed && (it.key.startsWith("media_") ||
+                    (settings.telemetryEnabled && CarCommandRuntime.canReadBack(it.key)))
+            }
             androidx.appcompat.app.AlertDialog.Builder(this)
                 .setTitle("Um comando por vez · chave geral em Ajustes")
-                .setMultiChoiceItems(specs.map { it.label + if (it.confirmed) "" else " · não confirmado" }.toTypedArray(),
-                    specs.map { settings.carCommandAllowed(it.key) }.toBooleanArray()) { dialog, index, checked ->
-                    val spec = specs[index]
-                    prefs.edit().putBoolean("car_command_${spec.key}", checked && spec.confirmed).apply()
-                    if (checked && !spec.confirmed) {
+                .setMultiChoiceItems(specs.mapIndexed { index, spec ->
+                    spec.label + when {
+                        !spec.confirmed -> " · não confirmado"
+                        !available[index] -> " · releitura indisponível"
+                        else -> ""
+                    }
+                }.toTypedArray(),
+                    specs.mapIndexed { index, spec ->
+                        available[index] && settings.carCommandAllowed(spec.key)
+                    }.toBooleanArray()) { dialog, index, checked ->
+                    if (available[index]) {
+                        prefs.edit().putBoolean("car_command_${specs[index].key}", checked).apply()
+                    } else {
                         (dialog as androidx.appcompat.app.AlertDialog).listView.setItemChecked(index, false)
-                        Toast.makeText(this, "Bloqueado até confirmar o comando", Toast.LENGTH_LONG).show()
+                        Toast.makeText(this, R.string.car_control_unavailable, Toast.LENGTH_LONG).show()
                     }
                 }.setPositiveButton("Fechar", null).show()
         }
@@ -143,16 +156,12 @@ class DiagnosticsActivity : AppCompatActivity() {
         return sb.toString()
     }
 
-    /** O que o app vai fazer com o código de tamanho do painel na próxima ativação, e por quê. */
-    /** SDK (uid do app) e, se ligada, a leitura pelo ADB local (issue #16, só leitura). */
-    private suspend fun carText(): String {
-        val sdk = VehicleData.read(this).diagnosticText()
-        val adb = if (Prefs(this).telemetryEnabled) {
-            TelemetryText.diagnostic(VehicleTelemetry.sweep(this, TelemetryCatalog.POLLED))
-        } else TelemetrySnapshot.Status.OFF.label
-        return "$sdk\n\nPelo ADB local:\n$adb"
+    /** Dados disponíveis pelos getters nomeados do SDK BYD. */
+    private suspend fun carText(): String = withContext(Dispatchers.IO) {
+        VehicleData.read(this@DiagnosticsActivity).diagnosticText()
     }
 
+    /** O que o app vai fazer com o código de tamanho do painel na próxima ativação, e por quê. */
     private fun panelSizeInfo(): String {
         val c = ClusterController(this)
         val p = Prefs(this)

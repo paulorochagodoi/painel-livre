@@ -4,6 +4,17 @@ Os APKs de release são assinados com a chave local do projeto (`CN=Painel Livre
 certificado SHA-256 `7290204a…13d9`) e instalam um por cima do outro. Eles não ficam no repositório.
 A v0.4.1 foi a primeira instalada e testada no carro (23/10/2026); as demais validações foram no emulador (`docs/AMBIENTE.md`).
 
+## 0.5.13 (versionCode 19) — recuperação local da base 0.5.9
+
+- Retoma a navegação, a busca Photon e o fluxo de mapa, balões, mídia e rotação
+  da prévia 0.5.9 sobre o mesmo pacote e manifesto. A versão permite atualizar a 0.5.12.
+- Preserva as preferências e os lugares existentes. As unidades configuradas ficam gravadas
+  para integrações futuras; esta versão usa a apresentação da 0.5.9.
+- Preserva leitura por getters nomeados, a releitura obrigatória, a trava de P e a privacidade
+  do Diagnóstico. O espelhamento externo continua experimental, desativado até opção explícita.
+- Clima, bancos e porta-malas seguem impedidos quando o SDK não oferece estado e confirmação.
+  O diagnóstico de climatização sob demanda permanece disponível.
+
 ## 0.5.9 (versionCode 15) — balão dos controles por cima da tela atual (prévia de teste)
 
 Feita sobre a 0.5.8 (que funcionou bem no carro). Relato do Paulo: tocar no ar-condicionado (e na

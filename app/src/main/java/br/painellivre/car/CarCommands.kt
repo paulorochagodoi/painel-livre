@@ -9,7 +9,8 @@ package br.painellivre.car
  * via `execute`, que faz os dois em sequência) ou dispara `confirm` à parte em segundo plano sem
  * bloquear o próximo toque (`CarCommandRuntime`, adaptador Android). Não há mais limite de 1
  * envio/s aqui: cada toque manda na hora; a única serialização que resta é a do adaptador
- * (não dois `sendOnce` ao mesmo tempo).
+ * (não dois `sendOnce` ao mesmo tempo). Estado válido e releitura permitida são pré-requisitos
+ * de qualquer envio físico, inclusive quando o chamador não é a interface.
  */
 class CarCommands(private val port: Port) {
     data class Spec(val key: String, val label: String, val dev: Int? = null, val fid: Int? = null,
@@ -24,6 +25,7 @@ class CarCommands(private val port: Port) {
         suspend fun gear(): Gear
         suspend fun environmentOk(): Boolean
         suspend fun sendOnce(command: String): Boolean
+        fun canReadBack(key: String): Boolean
         suspend fun read(key: String): Double?
         suspend fun media(key: String, value: Double): String
         fun log(at: Long, key: String, value: Double, result: String)
@@ -49,17 +51,26 @@ class CarCommands(private val port: Port) {
             result("Enviando ao Android")
             return result(port.media(key, value))
         }
+        if (!spec.readbackKnown || !port.canReadBack(key)) return result("Rejeitado: releitura indisponível")
         if (!port.environmentOk()) return result("Rejeitado: interface ou firmware não confirmada")
+        if (!port.canReadBack(key)) return result("Rejeitado: releitura indisponível")
+        if (observedState(spec, port.read(key)) == null) return result("Rejeitado: estado do controle indisponível")
         // Só valores inteiros com escala comprovada podem chegar a setInt.
         val dev = spec.dev ?: return result("Rejeitado: dispositivo não confirmado")
         val fid = spec.fid ?: return result("Rejeitado: endereço de escrita não confirmado")
         if (!port.enabled() || !port.allowed(key)) return result("Rejeitado: liberação retirada antes do envio")
         if (spec.moves && !parked(port.gear())) return result("Rejeitado: câmbio P não confirmado")
+        if (!port.canReadBack(key)) return result("Rejeitado: releitura indisponível")
         result("Enviando")
         // Passageiro aquecer (carro 29/10): a referência E4 e o teste mandam 6 antes do nível.
         if (key == "seat_heat_pass" && value > 0.0) {
             val prep = port.sendOnce("service call autoservice 6 i32 $dev i32 $fid i32 6")
             if (!prep) return result("Resposta do envio inconclusiva; não repetido")
+            // O preparo suspende o envio: a confirmação de disponibilidade pode ter mudado.
+            if (!port.canReadBack(key)) return result("Rejeitado: releitura indisponível")
+            if (observedState(spec, port.read(key)) == null) return result("Rejeitado: estado do controle indisponível")
+            if (!port.enabled() || !port.allowed(key)) return result("Rejeitado: liberação retirada antes do envio")
+            if (!port.canReadBack(key)) return result("Rejeitado: releitura indisponível")
         }
         val sent = port.sendOnce("service call autoservice 6 i32 $dev i32 $fid i32 ${toWire(spec, value)}")
         if (!sent) return result("Resposta do envio inconclusiva; não repetido")
@@ -68,9 +79,8 @@ class CarCommands(private val port: Port) {
     /** Releitura depois de um `send` que mandou de verdade (`Outcome.Sent`). Pode rodar bem depois
      * do `send` ter devolvido o controle para o próximo toque — ver `CarCommandRuntime`. */
     suspend fun confirm(spec: Spec, key: String, value: Double): String {
-        val actual = port.read(key)
-        val actualDecoded = actual?.let { fromWire(spec, it) }
-        val message = if (spec.readbackKnown && actualDecoded == value) "Confirmado pelo estado relido" else "Não confirmado pelo carro (${actualDecoded ?: "sem dado"})"
+        val actualDecoded = if (spec.readbackKnown && port.canReadBack(key)) observedState(spec, port.read(key)) else null
+        val message = if (actualDecoded == value) "Confirmado pelo estado relido" else "Não confirmado pelo carro (${actualDecoded ?: "sem dado"})"
         port.log(port.now(), key.take(64), value, message)
         return message
     }
@@ -89,14 +99,18 @@ class CarCommands(private val port: Port) {
         /** Valor no fio (lido de volta) → valor lógico: inverso de `onWire`, senão identidade. */
         fun fromWire(spec: Spec, raw: Double): Double =
             spec.onWire.entries.firstOrNull { it.value == raw.toInt() }?.key?.toDouble() ?: raw
-        /** AUTO/A-C/recirculação/desembaçador/energia: um toque alterna, sem diálogo de escolha (issue #20). */
-        fun toggleValue(current: Boolean?): Double = if (current == true) 0.0 else 1.0
-        /** Ventilação sobe/desce um nível por toque, sem lista modal (issue #20). */
-        fun fanStep(current: Int?, up: Boolean): Double = ((current ?: 0) + if (up) 1 else -1).coerceIn(0, 7).toDouble()
-        /** Qualquer controle numérico com passo e limites do próprio Spec (temperatura, bancos):
-         * sobe/desce um passo por toque, sem lista modal (issue #20, achado extra de 29/10). */
-        fun stepValue(spec: Spec, current: Double?, up: Boolean): Double =
-            ((current ?: spec.min) + if (up) spec.step else -spec.step).coerceIn(spec.min, spec.max)
+        /** Estado conhecido no fio; porta-malas aceita observar fechado, mesmo que só possa abrir. */
+        fun observedState(spec: Spec, raw: Double?): Double? {
+            if (raw == null || !raw.isFinite()) return null
+            if (spec.onWire.isNotEmpty() && spec.onWire.values.none { it.toDouble() == raw }) return null
+            val value = fromWire(spec, raw)
+            return value.takeIf { valid(spec, it) || (spec.key == "trunk" && it == 0.0) }
+        }
+
+        fun toggleValue(current: Boolean): Double = if (current) 0.0 else 1.0
+        fun fanStep(current: Int, up: Boolean): Double = (current + if (up) 1 else -1).coerceIn(0, 7).toDouble()
+        fun stepValue(spec: Spec, current: Double, up: Boolean): Double =
+            (current + if (up) spec.step else -spec.step).coerceIn(spec.min, spec.max)
         // IDs de leitura NÃO são reutilizados como setters. Pendências ficam sem endereço e bloqueadas.
         val CATALOG: List<Spec> = listOf(
             Spec("ac_temp_driver", "Temperatura motorista", 1000, 501219368, min=16.0, max=30.0, confirmed=true, readbackKnown=true),

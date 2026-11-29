@@ -24,6 +24,10 @@ data class NavState(
             null -> ""
             else -> "Simulação"
         }
+
+    /** Dados permitidos no log e no Diagnóstico, que pode ser copiado e compartilhado. */
+    internal fun diagnosticSummary(): String =
+        "ativa=$active fonte=${sourceLabel.ifEmpty { "—" }} manobra=${nav?.maneuver?.name ?: "—"}"
 }
 
 object NavRepository {

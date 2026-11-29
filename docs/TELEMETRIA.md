@@ -1,5 +1,12 @@
 # Telemetria do carro (issue #16)
 
+Na recuperação local 0.5.13, a telemetria fica desligada por padrão como na 0.5.9 e respeita
+a escolha já gravada. A leitura em execução segue pelos getters nomeados de energia e autonomia.
+**Diagnóstico → Leitura do ar-condicionado** mantém a amostra bruta avulsa dos cinco métodos
+publicados na documentação do SDK. Cabe confirmar os estados e argumentos ainda desconhecidos
+antes de liberar comandos físicos. As descrições de sondagens por ADB abaixo são históricas.
+
+
 Atualizado: 2026-10-23. **Este leitor permanece somente leitura. Comandos separados em COMANDOS.md (rodada 3). Nenhum comando foi testado no carro.**
 O diagnóstico anterior da issue local contém algumas respostas reais; isso não valida o restante do catálogo.
 

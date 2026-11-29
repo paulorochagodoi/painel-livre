@@ -32,8 +32,11 @@
             app:iconSpaceReserved="false" />
         <Preference
             app:title="Sobre os mapas no painel"
-            app:summary="Mapa integrado: mapa próprio com manobras, sem linha da rota. App de navegação: leva Maps/Waze ao painel; compatibilidade depende da central. Escolha antes de ativar."
+            app:summary="Mapa integrado: mapa próprio com manobras. Para mover Maps ou Waze ao painel, ative também o espelhamento experimental."
             app:iconSpaceReserved="false" />
+        <SwitchPreferenceCompat app:key="mirror_nav_app" app:title="Espelhar Maps/Waze no painel"
+            app:summary="Ativa o espelhamento experimental quando o conteúdo é App de navegação."
+            app:defaultValue="false" app:iconSpaceReserved="false" />
         <ListPreference
             app:key="cluster_mode"
             app:title="Quando mostrar o mapa no painel"
@@ -133,7 +136,7 @@
         <SwitchPreferenceCompat
             app:key="telemetry"
             app:title="Ler dados do carro (experimental)"
-            app:summary="Portas, trava, carga, bateria, clima, bancos, vidros e pneus, pelo ADB da central. Só leitura: o app não muda nada no carro. Ainda não testado no carro."
+            app:summary="Bateria, combustível e autonomia pelos getters nomeados do SDK BYD."
             app:defaultValue="false"
             app:iconSpaceReserved="false" />
         <ListPreference

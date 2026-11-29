@@ -26,6 +26,10 @@ object CarCommandRuntime {
     private val mutex = Mutex()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var engine: CarCommands? = null
+    internal fun canReadBack(key: String): Boolean =
+        VehicleTelemetry.simulated == null && VehicleTelemetry.hasNamedGetter(key) &&
+            CarCommands.CATALOG.any { it.key == key && it.readbackKnown }
+
     suspend fun execute(ctx: Context, key: String, value: Double): String {
         val app = ctx.applicationContext
         lateinit var commands: CarCommands
@@ -47,7 +51,10 @@ object CarCommandRuntime {
             is CarCommands.Outcome.Done -> outcome.message
             is CarCommands.Outcome.Sent -> {
                 scope.launch {
-                    try { commands.confirm(outcome.spec, key, value) }
+                    try {
+                        delay(100) // Aguarda o assentamento só depois de enviar.
+                        commands.confirm(outcome.spec, key, value)
+                    }
                     catch (e: Exception) { AppLog.w("Comando $key = $value: confirmação falhou ${e.javaClass.simpleName}") }
                 }
                 "Enviado"
@@ -75,8 +82,9 @@ object CarCommandRuntime {
                 val r = SelfAdb.shellOnce(app, command) as? SelfAdb.Result.Ok ?: return false
                 return r.exitCode == 0 && (Autoservice.parse(r.output) as? Autoservice.Reply.Value)?.word == 0
             }
+            override fun canReadBack(key: String) = settings.telemetryEnabled && CarCommandRuntime.canReadBack(key)
             override suspend fun read(key: String): Double? {
-                delay(100) // breve assentamento; confirm roda em background e não bloqueia a UI
+                if (!canReadBack(key)) return null
                 return VehicleTelemetry.refresh(app, listOf(TelemetryCatalog.byKey(key))).value(key)
             }
             override suspend fun media(key: String, value: Double): String {

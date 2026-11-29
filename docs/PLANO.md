@@ -615,3 +615,25 @@ Teste da v0.5.5-teste no carro de Paulo, DiLink 3.0, `adb` em `172.26.89.229:555
 - [x] Restauração da página da central ao girar.
 - [ ] Conferir a rotação física no Android 10 do carro, com a central em Início e Navegação e
   o painel projetado. Verificar a legibilidade e a continuidade da projeção ao voltar à paisagem.
+
+## Recuperação local da 0.5.9 na versão 0.5.13
+
+Base publicada `c05b1ed3a5169c5f190a74f994b386b3bc86ea5f`. O manifesto e o pacote são comuns
+à 0.5.9, 0.5.12 e 0.5.13. Voltaram os fluxos de busca Photon, mapa e navegação da base.
+A recuperação mantém apenas as proteções e o diagnóstico de climatização já revisados na
+integração. A 0.5.9 lia clima por transações numéricas. A recuperação depende de getters
+nomeados com estado comprovável para controles físicos e mantém a trava de P.
+O opt-in do espelhamento externo da integração é respeitado. Para o mapa próprio,
+o fluxo da 0.5.9 abre o painel no display dedicado.
+
+Em Android 10 offline com APKs debug, testamos instalação limpa da 0.5.13 e atualização
+sobre a 0.5.12. Casa, Trabalho, recentes, app de navegação, opt-in de espelhamento, escolha
+individual de comando, telemetria e unidades previamente gravadas sobreviveram à atualização.
+As duas instalações passaram por mapa e rota sintéticos, balões de Mídia e Clima em duas
+orientações, comando de volume Android, bloqueios de clima e porta-malas e abertura do mapa
+do painel em display virtual. São pendentes na central o AutoContainer, o espelhamento
+real de Maps/Waze, o estado do SDK e a busca/mapa com rede. O emulador não reproduz os
+sintomas gerais relatados sem uma descrição por função ou logs da central.
+
+[Balão de clima em retrato](telas/recuperacao-clima-retrato.png) e
+[balão de mídia em paisagem](telas/recuperacao-midia-paisagem.png).

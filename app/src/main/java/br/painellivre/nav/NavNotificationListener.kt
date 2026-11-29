@@ -27,8 +27,8 @@ class NavNotificationListener : NotificationListenerService() {
         try {
             activeNotifications?.filter { it.packageName in NavRepository.NAV_PACKAGES }
                 ?.forEach { onNotificationPosted(it) }
-        } catch (t: Throwable) {
-            AppLog.w("activeNotifications falhou", t)
+        } catch (_: Throwable) {
+            AppLog.w("Falha ao recuperar notificações ativas")
         }
     }
 
@@ -93,8 +93,8 @@ class NavNotificationListener : NotificationListenerService() {
             }
             else -> null
         }
-    } catch (t: Throwable) {
-        AppLog.w("Falha ao ler o ícone da manobra", t)
+    } catch (_: Throwable) {
+        AppLog.w("Falha ao ler o ícone da manobra")
         null
     }
 }

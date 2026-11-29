@@ -1,5 +1,49 @@
 # Comandos ao carro — interface Aura
 
+
+## Climatização — referência 0.5.9 e validação local 0.5.12
+
+Paulo relatou funcionamento dos oito controles na 0.5.9. A tag publicada `v0.5.9-teste`
+(versionCode 15, `c05b1ed3a5169c5f190a74f994b386b3bc86ea5f`) é a referência do código.
+O APK instalado não foi conferido. A referência usava um lote de leituras numéricas e podia
+enviar antes de obter um estado válido. A integração exige releitura permitida e estado válido
+antes de enviar. A preferência padrão já permite os oito controles.
+
+| Controle | Getter nomeado documentado | Evidência ainda necessária |
+|---|---|---|
+| Temperatura motorista | `getTemprature(int)` | Seletor da zona, temperatura retornada e erros |
+| Temperatura passageiro | `getTemprature(int)` | Seletor da zona, temperatura retornada e erros |
+| Ventilador | `getAcWindLevel()` | Relação entre retorno, níveis exibidos e erros |
+| Liga/desliga | `getAcStartState()` | Retorno para ligado e desligado e erros |
+| A/C | `getAcCompressorMode()` | Relação do retorno com o estado exibido do compressor e erros |
+| AUTO | `getAcControlMode()` | Relação do retorno com AUTO ativo e inativo e erros |
+| Recirculação | `getAcCycleMode()` | Valores dos modos exibidos e erros |
+| Desembaçador dianteiro | `getAcDefrostState(int)` | Seletor dianteiro, estados retornados e erros |
+
+Para os cinco getters sem argumento, o diagnóstico sob demanda já permite comparar a leitura
+bruta com o estado exibido pela central original, com os privilégios normais do app. Uma leitura
+em um estado observado verifica acesso. Para validar a interpretação, comparar retornos em
+estados distintos já exibidos, sem acionar controles durante a coleta. Para os dois seletores
+de zona e o seletor dianteiro, confirmar primeiro os argumentos na documentação do SDK da
+central. A restauração depende dessas evidências por controle.
+
+## Integração local 0.5.10
+
+O executor exige estado válido e caminho de releitura permitido antes dos comandos físicos.
+Os getters disponíveis nesta integração só cobrem a telemetria de energia e autonomia.
+Climatização, bancos e porta-malas ficam indisponíveis. A interface de climatização mostra
+valores medidos quando disponíveis, e o Diagnóstico identifica comandos sem releitura.
+A mídia Android e a trava de marcha P funcionam como antes. Os registros abaixo documentam
+rodadas anteriores.
+
+Em Android 10 offline, os controles climáticos estavam desabilitados enquanto a mídia permanecia
+disponível. Chamadas diretas ao runtime rejeitaram ventilação sem releitura e porta-malas sem P
+confirmado. Nos testes JVM, o transporte simulado recebeu zero envios sem estado válido ou sem
+releitura permitida. Os 348 testes JVM passaram. `assembleDebug`, `assembleRelease` e `lintRelease`
+concluíram, com 0 erros e 75 avisos no lint.
+
+[Climatização indisponível em retrato](telas/integracao-clima-indisponivel-retrato.png)
+
 2026-10-24, v0.5.4. A decisão do Paulo autoriza enviar diretamente ao tocar no valor, sem
 diálogo adicional de confirmação. Chave geral e funções com evidência vêm ligadas por padrão. **Nenhuma escrita foi executada no carro nesta rodada.**
 Confirmação no código de referência não significa confirmação na firmware do Song Plus do dono.

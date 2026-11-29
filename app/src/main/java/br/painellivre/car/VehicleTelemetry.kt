@@ -2,7 +2,6 @@ package br.painellivre.car
 
 import android.content.Context
 import br.painellivre.BuildConfig
-import br.painellivre.adb.SelfAdb
 import br.painellivre.debug.DebugLog
 import br.painellivre.util.AppLog
 import br.painellivre.util.Prefs
@@ -18,23 +17,12 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
-/**
- * Telemetria do carro (issue #16), **somente leitura**, pelo `autoservice` via ADB local.
- *
- * - Só lê enquanto alguma tela que mostra os dados está visível ([observe]) e a opção "Ler dados do
- *   carro" está ligada: uma varredura a cada `telemetry_interval` s, num único comando de shell.
- * - Antes da primeira leitura confere a interface do serviço ([Autoservice.Environment]); sem
- *   `android.gui.BYDAutoServer`, bloqueia (os números de transação seriam outros).
- * - Só transações 5/7 ([Autoservice.command]); escrita fica exclusivamente em CarCommands.
- * - Endereços: o nome no catálogo da central (`BYDAutoFeatureIds`, por reflexão) vence o padrão.
- */
+/** Telemetria por getters nomeados do SDK BYD enquanto há telas interessadas na leitura. */
 object VehicleTelemetry {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private val mutex = Mutex()
     private var job: Job? = null
     private var watchers = 0
 
@@ -50,9 +38,8 @@ object VehicleTelemetry {
             _state.value = v ?: TelemetrySnapshot(TelemetrySnapshot.Status.WAITING)
         }
 
-    @Volatile private var environment: Autoservice.Environment? = null
-    private val resolved = HashMap<String, Int?>()
     private var lastStatus: TelemetrySnapshot.Status? = null
+    private var lastDigest: String? = null
 
     /** Estado atual enquanto quem coleta estiver ativo; liga e desliga o polling sozinho. */
     fun observe(ctx: Context): Flow<TelemetrySnapshot> = flow {
@@ -83,10 +70,9 @@ object VehicleTelemetry {
             if (_state.value.status == TelemetrySnapshot.Status.OFF) _state.value = TelemetrySnapshot(TelemetrySnapshot.Status.WAITING)
             val snap = simulated?.takeIf { BuildConfig.DEBUG } ?: sweep(app, TelemetryCatalog.POLLED)
             publish(snap)
-            // Serviço inexistente ou bloqueado não muda sozinho: tenta de novo bem devagar.
+            // SDK ausente ou inacessível não muda sozinho: tenta de novo bem devagar.
             val wait = when (snap.status) {
-                TelemetrySnapshot.Status.NO_SERVICE, TelemetrySnapshot.Status.BLOCKED -> 120_000L
-                TelemetrySnapshot.Status.NO_ADB -> 30_000L
+                TelemetrySnapshot.Status.ERROR -> 120_000L
                 else -> prefs.telemetryIntervalSec * 1000L
             }
             delay(wait)
@@ -100,33 +86,20 @@ object VehicleTelemetry {
             lastStatus = s.status
             if (s.status != TelemetrySnapshot.Status.OFF) AppLog.i("Telemetria: ${s.message}")
         }
+        if (s.status == TelemetrySnapshot.Status.OK) {
+            val digest = TelemetryText.digest(s)
+            if (digest != lastDigest) {
+                lastDigest = digest
+                AppLog.i("Telemetria: $digest")
+            }
+        } else lastDigest = null
     }
 
-    /** Uma varredura dos [signals]. Nunca lança: falha vira um estado. */
-    suspend fun sweep(ctx: Context, signals: List<TelemetryCatalog.Signal>): TelemetrySnapshot = mutex.withLock {
-        val env = environment ?: when (val r = SelfAdb.shell(ctx, Autoservice.ENVIRONMENT_COMMAND)) {
-            is SelfAdb.Result.Error -> return@withLock TelemetrySnapshot(TelemetrySnapshot.Status.NO_ADB, "Sem ADB local: ${r.message}")
-            is SelfAdb.Result.Ok -> Autoservice.Environment.parse(r.output).also {
-                AppLog.i("autoservice: ${it.serviceLine ?: "ausente"}; protocolo ${it.protocol}")
-                if (it.descriptorOk) environment = it
-            }
-        }
-        if (!env.hasService) return@withLock TelemetrySnapshot(TelemetrySnapshot.Status.NO_SERVICE)
-        if (!env.descriptorOk) {
-            return@withLock TelemetrySnapshot(TelemetrySnapshot.Status.BLOCKED, "${TelemetrySnapshot.Status.BLOCKED.label} (${env.serviceLine})")
-        }
-        val fids = signals.map { TelemetryCatalog.resolveFid(it, env.protocol, symbolValue(it.symbol)) }
-        val commands = signals.mapIndexed { i, s -> s.command(fids[i]) }
-        val out = when (val r = SelfAdb.shell(ctx, Autoservice.batch(commands))) {
-            is SelfAdb.Result.Error -> return@withLock TelemetrySnapshot(TelemetrySnapshot.Status.NO_ADB, "Sem ADB local: ${r.message}")
-            is SelfAdb.Result.Ok -> r.output
-        }
-        val parts = Autoservice.splitBatch(out, signals.size)
-        val readings = signals.mapIndexed { i, s -> s.key to TelemetrySnapshot.reading(s, fids[i], Autoservice.parse(parts[i])) }.toMap()
-        if (readings.values.all { it.reply is Autoservice.Reply.NoService }) {
-            return@withLock TelemetrySnapshot(TelemetrySnapshot.Status.NO_SERVICE)
-        }
-        TelemetrySnapshot(TelemetrySnapshot.Status.OK, readings = readings, atMillis = System.currentTimeMillis(), protocol = env.protocol)
+    /** Sinais sem getter nomeado conhecido ficam indisponíveis sem consultar o veículo. */
+    suspend fun sweep(ctx: Context, signals: List<TelemetryCatalog.Signal>): TelemetrySnapshot = withContext(Dispatchers.IO) {
+        val supported = signals.filter { hasNamedGetter(it.key) }
+        val data = if (supported.isEmpty()) null else VehicleData.read(ctx)
+        sdkSnapshot(supported, data, System.currentTimeMillis())
     }
 
     suspend fun refresh(ctx: Context, signals: List<TelemetryCatalog.Signal>): TelemetrySnapshot {
@@ -137,25 +110,10 @@ object VehicleTelemetry {
         return fresh
     }
 
-    /**
-     * Modo de debug: lê **todos** os sinais mapeados (inclusive os candidatos) uma vez e registra
-     * endereço, resposta crua e valor, para conferir no carro. Funciona com a opção desligada.
-     */
+    /** Os mesmos getters do SDK, consultados uma vez pelo usuário do debug. */
     suspend fun debugReadAll(ctx: Context) {
-        DebugLog.add("carro", "lendo ${TelemetryCatalog.SIGNALS.size} sinais (só leitura, transações 5/7)…")
-        val s = sweep(ctx.applicationContext, TelemetryCatalog.SIGNALS)
-        DebugLog.add("carro", "${s.message}${if (s.readings.isNotEmpty()) " · protocolo ${s.protocol}" else ""}")
-        environment?.serviceLine?.let { DebugLog.add("carro", "serviço: $it") }
-        for (g in TelemetryCatalog.Group.values()) {
-            val rs = s.readings.values.filter { it.signal.group == g }
-            if (rs.isEmpty()) continue
-            DebugLog.add("carro", "── ${g.label} ──")
-            rs.forEach { DebugLog.add("carro", it.debugLine()) }
-        }
-        if (s.readings.isNotEmpty()) {
-            val n = s.readings.values.count { it.value != null }
-            DebugLog.add("carro", "$n de ${s.readings.size} com valor. Compare com o que o carro mostra e anote.")
-        }
+        val data = withContext(Dispatchers.IO) { VehicleData.read(ctx) }
+        data.diagnosticText().lineSequence().forEach { DebugLog.add("carro", it) }
     }
 
     /** Cenários do debug: combinado, padrão, carga, pneu, vidros/teto, tampa e aberturas individuais. */
@@ -182,16 +140,26 @@ object VehicleTelemetry {
         return TelemetrySnapshot(TelemetrySnapshot.Status.OK, "SIMULAÇÃO dos dados do carro", readings, System.currentTimeMillis())
     }
 
-    /** `BYDAutoFeatureIds$Grupo.NOME` da própria central (só leitura de constante), ou null. */
-    @Synchronized
-    private fun symbolValue(symbol: String?): Int? {
-        if (symbol == null || symbol.endsWith("_SET")) return null
-        return resolved.getOrPut(symbol) {
-            val group = symbol.substringBefore('.')
-            val name = symbol.substringAfter('.')
-            runCatching {
-                Class.forName("android.hardware.bydauto.BYDAutoFeatureIds\$$group").getField(name).getInt(null)
-            }.getOrNull()?.also { AppLog.i("Telemetria: $symbol = ${Autoservice.hex(it)} (catálogo da central)") }
-        }
+    internal fun hasNamedGetter(key: String): Boolean = key in SDK_TELEMETRY_KEYS
+
+    private val SDK_TELEMETRY_KEYS = setOf("soc", "ev_range", "fuel_pct", "fuel_range")
+
+    internal fun sdkSnapshot(
+        signals: List<TelemetryCatalog.Signal>,
+        data: VehicleData.Snapshot?,
+        atMillis: Long,
+    ): TelemetrySnapshot {
+        val values = mapOf(
+            "soc" to data?.batteryPercent,
+            "ev_range" to data?.evRangeKm?.toDouble(),
+            "fuel_pct" to data?.fuelPercent?.toDouble(),
+            "fuel_range" to data?.fuelRangeKm?.toDouble(),
+        )
+        val readings = signals.mapNotNull { signal ->
+            val value = values[signal.key] ?: return@mapNotNull null
+            signal.key to TelemetrySnapshot.Reading(signal, signal.fid, reply = null, value = value)
+        }.toMap()
+        val status = if (readings.isEmpty()) TelemetrySnapshot.Status.ERROR else TelemetrySnapshot.Status.OK
+        return TelemetrySnapshot(status, data?.error ?: status.label, readings, atMillis)
     }
 }

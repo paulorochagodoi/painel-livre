@@ -87,12 +87,13 @@ class Prefs internal constructor(private val sp: SharedPreferences) {
     fun carCommandAllowed(key: String): Boolean =
         br.painellivre.car.CarCommands.CATALOG.any { it.key == key && it.confirmed } &&
             sp.getBoolean("car_command_$key", true)
-    /** Ler dados do carro pelo `autoservice` via ADB local (issue #16). Experimental, desligado. */
+    /** Ler dados pelos getters do SDK BYD. Desligado por padrão. */
     val telemetryEnabled: Boolean get() = sp.getBoolean(KEY_TELEMETRY, false)
     /** Aviso compacto no painel (porta aberta, carregando). Desligado por padrão. */
     val telemetryPanel: Boolean get() = sp.getBoolean(KEY_TELEMETRY_PANEL, false)
     /** Segundos entre leituras dos dados do carro (5–60). */
     val telemetryIntervalSec: Int get() = sp.getString(KEY_TELEMETRY_INTERVAL, "10")?.toIntOrNull()?.coerceIn(5, 60) ?: 10
+    val mirrorNavApp: Boolean get() = sp.getBoolean("mirror_nav_app", false)
     /** Ações de broadcast extras que o debug escuta (digitadas pelo motorista). */
     var debugActions: Set<String>
         get() = sp.getStringSet(KEY_DEBUG_ACTIONS, null)?.toSet() ?: emptySet()

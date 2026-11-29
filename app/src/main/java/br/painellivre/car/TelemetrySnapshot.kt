@@ -2,6 +2,7 @@ package br.painellivre.car
 
 import br.painellivre.car.TelemetryCatalog.Kind
 import br.painellivre.car.TelemetryCatalog.Signal
+import br.painellivre.units.Units
 import java.util.Locale
 
 /**
@@ -19,25 +20,38 @@ data class TelemetrySnapshot(
     enum class Status(val label: String) {
         OFF("Leitura dos dados do carro desligada (Ajustes)"),
         WAITING("Lendo os dados do carro…"),
-        OK("Dados do carro pelo ADB local"),
+        OK("Dados do carro pelo SDK BYD"),
         NO_ADB("Sem ADB local: não dá para ler os dados do carro"),
         NO_SERVICE("Esta central não tem o serviço de dados da BYD"),
         BLOCKED("Serviço de dados com interface desconhecida: leitura bloqueada por segurança"),
-        ERROR("Falha ao ler os dados do carro"),
+        ERROR("Dados do carro indisponíveis pelo SDK BYD"),
     }
 
-    data class Reading(val signal: Signal, val fid: Int, val reply: Autoservice.Reply, val value: Double?) {
-        /** Texto para o registro do debug: endereço, resposta crua e valor. */
+    data class Reading(
+        val signal: Signal,
+        val fid: Int,
+        val reply: Autoservice.Reply?,
+        val value: Double?,
+        val dev: Int = signal.dev,
+        val tx: Int = signal.tx,
+        /** true quando o valor veio de um endereço alternativo, não do principal. */
+        val alternate: Boolean = false,
+    ) {
+        /** Descreve uma leitura por getter ou uma resposta legada para análise offline. */
         fun debugLine(): String {
+            if (reply == null) return "${signal.label}: ${value?.let { TelemetryText.format(signal.kind, it) } ?: "indisponível"} (SDK BYD)"
             val raw = when (reply) {
                 is Autoservice.Reply.Value -> Autoservice.hex(reply.word) + " (${reply.word})"
                 is Autoservice.Reply.Failure -> "exceção ${Autoservice.hex(reply.status)}"
                 Autoservice.Reply.NoService -> "sem serviço"
                 is Autoservice.Reply.Garbled -> "sem resposta${if (reply.text.isNotBlank()) ": ${reply.text}" else ""}"
             }
-            val shown = value?.let { TelemetryText.format(signal.kind, it) } ?: "indisponível"
-            return "${signal.key} [${signal.dev}/${Autoservice.hex(fid)} tx${signal.tx}] ${signal.label}: $raw → $shown (${signal.confidence.label})"
+            val shown = value?.let { TelemetryText.format(if (alternate) kindUsed() else signal.kind, it) } ?: "indisponível"
+            val via = if (alternate) " · endereço alternativo" else ""
+            return "${signal.key} [$dev/${Autoservice.hex(fid)} tx$tx] ${signal.label}: $raw → $shown (${signal.confidence.label})$via"
         }
+
+        private fun kindUsed(): Kind = signal.alternates.firstOrNull { it.fid == fid && it.tx == tx }?.kind ?: signal.kind
     }
 
     fun value(key: String): Double? = readings[key]?.value
@@ -121,8 +135,19 @@ data class TelemetrySnapshot(
             return if (ok) v.toDouble() else null
         }
 
-        fun reading(signal: Signal, fid: Int, reply: Autoservice.Reply): Reading =
-            Reading(signal, fid, reply, (reply as? Autoservice.Reply.Value)?.let { decode(signal.kind, it.word) })
+        fun reading(
+            signal: Signal,
+            fid: Int,
+            reply: Autoservice.Reply,
+            dev: Int = signal.dev,
+            tx: Int = signal.tx,
+            kind: Kind = signal.kind,
+            alternate: Boolean = false,
+        ): Reading = Reading(
+            signal, fid, reply,
+            (reply as? Autoservice.Reply.Value)?.let { decode(kind, it.word) },
+            dev, tx, alternate,
+        )
     }
 }
 
@@ -130,15 +155,15 @@ data class TelemetrySnapshot(
 object TelemetryText {
     private val BR = Locale("pt", "BR")
 
-    fun format(kind: Kind, v: Double): String = when (kind) {
+    fun format(kind: Kind, v: Double, units: Units.Choice = Units.Choice.DEFAULT): String = when (kind) {
         Kind.OPEN_FLAG -> if (v == 1.0) "aberta" else "fechada"
         Kind.LOCK -> if (v == 2.0) "trancado" else "destrancado"
         Kind.GUN -> when (v.toInt()) { 1 -> "sem cabo"; 2 -> "cabo AC"; 3 -> "cabo DC"; 4 -> "cabo AC+DC"; else -> "V2L" }
         Kind.BMS -> when (v.toInt()) { 1 -> "carregando"; 2 -> "carga completa"; 13 -> "pausada"; else -> "estado ${v.toInt()}" }
         Kind.PERCENT_FLOAT, Kind.PERCENT -> "${v.toInt()} %"
-        Kind.KM -> "${v.toInt()} km"
-        Kind.TEMP, Kind.TEMP_SET -> "${v.toInt()} °C"
-        Kind.KPA -> String.format(BR, "%.1f bar", v / 100.0)
+        Kind.KM -> Units.distanceKm(v, units)
+        Kind.TEMP, Kind.TEMP_SET -> Units.temperature(v, units, whole = true)
+        Kind.KPA -> Units.pressureKpa(v, units)
         Kind.KW_FLOAT -> String.format(BR, "%.1f kW", v)
         Kind.KW -> "${v.toInt()} kW"
         Kind.HOURS -> "${v.toInt()} h"
@@ -174,6 +199,34 @@ object TelemetryText {
 
     private fun openingsKnown(s: TelemetrySnapshot) = TelemetrySnapshot.OPENING_KEYS.all { s.isOpen(it) == false }
 
+    /**
+     * Cartão do painel: aviso (porta, tampa, carga) ou, sem aviso, a linha de energia
+     * (bateria, alcance, tanque). O boolean diz se a borda é de alerta.
+     */
+    fun cluster(s: TelemetrySnapshot, units: Units.Choice = Units.Choice.DEFAULT): Pair<String, Boolean>? {
+        panel(s)?.let { return it to true }
+        if (s.status != TelemetrySnapshot.Status.OK) return null
+        val energy = listOfNotNull(
+            s.socPercent?.let { "${it.toInt()}%" },
+            s.evRangeKm?.let { "${Units.distanceKm(it.toDouble(), units)} elétricos" },
+            s.fuelRangeKm?.let { "${Units.distanceKm(it.toDouble(), units)} combustível" },
+            s.value("fuel_pct")?.let { "tanque ${it.toInt()}%" },
+        )
+        if (energy.isEmpty()) return null
+        return energy.joinToString(" · ") to false
+    }
+
+    /** Uma linha para o log, só com o que a issue #6 pede. Sem dado não vira zero. */
+    fun digest(s: TelemetrySnapshot): String {
+        fun n(key: String) = s.value(key)?.let { if (it % 1.0 == 0.0) it.toInt().toString() else String.format(BR, "%.1f", it) } ?: "—"
+        val doors = when {
+            TelemetrySnapshot.OPENING_KEYS.all { s.isOpen(it) == false } -> "fechadas"
+            s.openings.isEmpty() -> "sem dado"
+            else -> s.openings.joinToString(", ")
+        }
+        return "bateria ${n("soc")}% · tanque ${n("fuel_pct")}% · elétrico ${n("ev_range")} km · combustível ${n("fuel_range")} km · portas $doors"
+    }
+
     /** Aviso compacto do painel (só o que importa ao motorista). */
     fun panel(s: TelemetrySnapshot): String? {
         val open = s.openings
@@ -186,19 +239,20 @@ object TelemetryText {
     }
 
     /** Linhas do cartão "Carro" na central: clima, bancos, pneus, vidros. Só as que têm dado. */
-    fun details(s: TelemetrySnapshot): List<String> {
+    fun details(s: TelemetrySnapshot, units: Units.Choice = Units.Choice.DEFAULT): List<String> {
         val lines = mutableListOf<String>()
         val td = s.value("ac_temp_driver"); val tp = s.value("ac_temp_pass")
         val out = s.value("temp_out"); val inside = s.value("temp_in")
+        fun temp(v: Double) = Units.temperature(v, units, whole = true)
         val climate = listOfNotNull(
             when {
-                td != null && tp != null && td != tp -> "${td.toInt()}° / ${tp.toInt()}°"
-                td != null -> "${td.toInt()}°"
+                td != null && tp != null && td != tp -> "${temp(td)} / ${temp(tp)}"
+                td != null -> temp(td)
                 else -> null
             },
             s.value("ac_fan")?.takeIf { it > 0 }?.let { "ventilador ${it.toInt()}" },
-            inside?.let { "dentro ${it.toInt()}°" },
-            out?.let { "fora ${it.toInt()}°" },
+            inside?.let { "dentro ${temp(it)}" },
+            out?.let { "fora ${temp(it)}" },
         )
         if (climate.isNotEmpty()) lines += "Clima: " + climate.joinToString(" · ")
 
@@ -210,7 +264,9 @@ object TelemetryText {
 
         val tyres = listOf("fl", "fr", "rl", "rr").map { s.value("tyre_p_$it") }
         if (tyres.any { it != null }) {
-            lines += "Pneus (bar): " + tyres.joinToString(" ") { v -> v?.let { String.format(BR, "%.1f", it / 100.0) } ?: "—" }
+            lines += "Pneus (${units.pressure.label}): " + tyres.joinToString(" ") { v ->
+                v?.let { Units.pressureNumber(it, units) } ?: "—"
+            }
         }
 
         val windows = listOf("win_fl", "win_fr", "win_rl", "win_rr", "sunroof").mapNotNull { k ->
@@ -226,12 +282,12 @@ object TelemetryText {
         s.value(key)?.toInt()?.takeIf { it > 1 }?.let { "$label ${it - 1}" }
 
     /** Texto do Diagnóstico: um sinal por linha. */
-    fun diagnostic(s: TelemetrySnapshot): String = buildString {
+    fun diagnostic(s: TelemetrySnapshot, units: Units.Choice = Units.Choice.DEFAULT): String = buildString {
         append(s.message)
         if (s.readings.isNotEmpty()) append(" (protocolo ${s.protocol})")
         for (r in s.readings.values) {
             append('\n').append(r.signal.label).append(": ")
-            append(r.value?.let { format(r.signal.kind, it) } ?: "indisponível")
+            append(r.value?.let { format(r.signal.kind, it, units) } ?: "indisponível")
         }
     }
 }

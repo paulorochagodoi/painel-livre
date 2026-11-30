@@ -26,6 +26,8 @@ object CarCommandRuntime {
     private val mutex = Mutex()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var engine: CarCommands? = null
+    internal fun supportsClimate(key: String) = key in Climate059.keys && Climate059.supported()
+
     internal fun canReadBack(key: String): Boolean =
         VehicleTelemetry.simulated == null && VehicleTelemetry.hasNamedGetter(key) &&
             CarCommands.CATALOG.any { it.key == key && it.readbackKnown }
@@ -82,8 +84,14 @@ object CarCommandRuntime {
                 val r = SelfAdb.shellOnce(app, command) as? SelfAdb.Result.Ok ?: return false
                 return r.exitCode == 0 && (Autoservice.parse(r.output) as? Autoservice.Reply.Value)?.word == 0
             }
-            override fun canReadBack(key: String) = settings.telemetryEnabled && CarCommandRuntime.canReadBack(key)
+            override fun canReadBack(key: String) =
+                supportsClimate(key) || (settings.telemetryEnabled && CarCommandRuntime.canReadBack(key))
             override suspend fun read(key: String): Double? {
+                if (supportsClimate(key)) {
+                    val reading = Climate059.read(app, key) ?: return null
+                    VehicleTelemetry.publishClimateReadback(reading)
+                    return reading.value
+                }
                 if (!canReadBack(key)) return null
                 return VehicleTelemetry.refresh(app, listOf(TelemetryCatalog.byKey(key))).value(key)
             }
@@ -111,5 +119,5 @@ object CarCommandRuntime {
             override fun log(at: Long, key: String, value: Double, result: String) {
                 AppLog.i("Comando $key = $value: $result")
             }
-        })
+        }, climate059 = true)
 }

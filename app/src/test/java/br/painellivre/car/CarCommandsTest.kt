@@ -107,6 +107,49 @@ class CarCommandsTest {
         }
     }
 
+    @Test fun compatibilityEnablesEightClimateCommandsWithoutOpeningOtherControls() = runBlocking {
+        val p = Fake().apply {
+            actual = null
+            readbackAvailable = false
+        }
+        val commands = CarCommands(p, climate059 = true)
+        val climate = CarCommands.CATALOG.filter { it.key in Climate059.keys }
+        assertEquals(8, climate.size)
+        for (spec in climate) {
+            assertTrue(spec.key, commands.send(spec.key, spec.min) is CarCommands.Outcome.Sent)
+        }
+        assertEquals(8, p.sends.size)
+        assertEquals(0, p.reads)
+        p.sends.clear()
+        assertTrue(commands.send("seat_heat_driver", 1.0) is CarCommands.Outcome.Done)
+        p.gear = CarCommands.Gear(null, false, false)
+        assertTrue((commands.send("trunk", 1.0) as CarCommands.Outcome.Done).message.contains("P não confirmado"))
+        p.environment = false
+        assertTrue((commands.send("ac_fan", 1.0) as CarCommands.Outcome.Done).message.contains("interface ou firmware"))
+        assertTrue(p.sends.isEmpty())
+    }
+
+    @Test fun compatibilityReadListContainsOnlyOriginalEightClimateSignals() {
+        for (key in Climate059.keys) {
+            val signal = TelemetryCatalog.byKey(key)
+            assertEquals(Autoservice.command(signal.tx, signal.dev, signal.fid), Climate059.readCommand(key))
+        }
+        for (key in listOf("gear", "trunk", "seat_heat_driver", "soc", "ac_mode", "ac_fan; echo")) {
+            assertNull(Climate059.readCommand(key))
+        }
+    }
+
+    @Test fun climateRepliesStayAtTheirIndexWhenAnEntryIsMissingOrDuplicated() {
+        val output = "ignorado\r\n@@CLIMA0\r\nResult: Parcel(00000000 00000003)\r\n" +
+            "@@CLIMA2\r\nResult: Parcel(00000000 00000001)\r\n" +
+            "@@CLIMA2\r\nResult: Parcel(00000000 00000000)\r\n" +
+            "@@CLIMA3\r\nResult: Parcel(00000000 00000002)\r\n"
+        val parts = Climate059.splitReplies(output)
+        assertEquals(setOf(0, 3), parts.keys)
+        assertEquals(Autoservice.Reply.Value(3), Autoservice.parse(parts[0]))
+        assertEquals(Autoservice.Reply.Value(2), Autoservice.parse(parts[3]))
+    }
+
     @Test fun noPhysicalCommandHasAReadbackInTheCurrentSdk() {
         val specs = CarCommands.CATALOG.filter { it.confirmed && !it.key.startsWith("media_") }
         assertTrue(specs.isNotEmpty())
@@ -245,8 +288,8 @@ class CarCommandsTest {
         assertFalse(ui.contains(".setItems("))
         assertFalse(ui.contains("Comando ainda não confirmado; controle bloqueado"))
     }
-    @Test fun filaMantemEnvioSemDebounceEInterfaceSemOtimismo() {
-        // A fila não confirma valores presumidos nem aplica debounce.
+    @Test fun filaMantemEnvioSemDebounceComCompatibilidadeDeClima() {
+        // O fluxo usa a disponibilidade por controle e mantém a fila de um pedido.
         val root = listOf(File("src/main/java"), File("app/src/main/java")).first { it.exists() }
         val ui = File(root, "br/painellivre/ui/LauncherActivity.kt").readText()
         val runtime = File(root, "br/painellivre/car/CarCommandRuntime.kt").readText()
@@ -255,8 +298,8 @@ class CarCommandsTest {
         assertFalse(ui.contains("delay(350)"))
         assertFalse(ui.contains("pendingStepTarget"))
         assertTrue(ui.contains("private var pendingCommand: Pair<String, Double>? = null"))
-        assertFalse(ui.contains("optimisticClimate"))
-        assertTrue(ui.contains("view.isEnabled = commandState(key) != null"))
+        assertTrue(ui.contains("if (key in Climate059.keys)"))
+        assertTrue(ui.contains("view.isEnabled = commandAvailable(key)"))
         assertTrue(runtime.contains("commands.send(key, value)"))
         assertTrue(runtime.contains("commands.confirm("))
         assertFalse(File(root, "br/painellivre/car/CarCommands.kt").readText().contains("aguarde um segundo"))

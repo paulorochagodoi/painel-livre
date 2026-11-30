@@ -97,10 +97,14 @@ porque o GitHub recusou a execução por cobrança da conta; depois que o dono r
   número que não foi digitado. O número não vai para o log.
 - **SDK/`autoservice` da BYD**: ler só por nome de getter (reflexão), nunca por `service call autoservice
   <n>`: os números de transação mudam com a firmware e, na DiLink 3, podem cair num setter.
-  **Única exceção** (v0.5.1, conferida no carro): `PanelMenu.ADB_READ_COMMAND`
+  **Exceção do painel** (v0.5.1, conferida no carro): `PanelMenu.ADB_READ_COMMAND`
   (`service call autoservice 5 i32 1007 i32 1086337074`, leitura do menu do painel), comando fixo,
   só no Android 10 e só se o SDK recusar a permissão. Nunca a transação 6 (set) nem outro número. O modo de
   debug só lê (`settings list`, `getprop`, `dumpsys`, `logcat -d`); nada de `settings put`/`setprop`.
+- **Exceção de climatização 0.5.14, autorizada expressamente pelo dono**: apenas os oito controles
+  e os respectivos sinais da prévia 0.5.9, no Android 10 e com a interface BYD esperada.
+  A leitura numérica usa a lista fixa de `Climate059` e o envio usa o catálogo existente em
+  `CarCommands`. Sem extensão para bancos, porta-malas, marcha, debug genérico ou outros sinais.
 - Nunca mexer nas chaves ADB do sistema (o comando `adbkeys` do SealNav autoriza/apaga chaves sem aviso:
   **não adotar**).
 

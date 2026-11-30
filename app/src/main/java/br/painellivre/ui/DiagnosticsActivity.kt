@@ -75,7 +75,7 @@ class DiagnosticsActivity : AppCompatActivity() {
             val specs = br.painellivre.car.CarCommands.CATALOG
             val prefs = androidx.preference.PreferenceManager.getDefaultSharedPreferences(this)
             val available = specs.map {
-                it.confirmed && (it.key.startsWith("media_") ||
+                it.confirmed && (it.key.startsWith("media_") || CarCommandRuntime.supportsClimate(it.key) ||
                     (settings.telemetryEnabled && CarCommandRuntime.canReadBack(it.key)))
             }
             androidx.appcompat.app.AlertDialog.Builder(this)

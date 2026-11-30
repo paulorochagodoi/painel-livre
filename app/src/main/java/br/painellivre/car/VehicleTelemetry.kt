@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -68,7 +69,12 @@ object VehicleTelemetry {
                 continue
             }
             if (_state.value.status == TelemetrySnapshot.Status.OFF) _state.value = TelemetrySnapshot(TelemetrySnapshot.Status.WAITING)
-            val snap = simulated?.takeIf { BuildConfig.DEBUG } ?: sweep(app, TelemetryCatalog.POLLED)
+            val snap = simulated?.takeIf { BuildConfig.DEBUG } ?: run {
+                val sdk = sweep(app, TelemetryCatalog.POLLED)
+                val climate = Climate059.poll(app)
+                if (climate.isEmpty()) sdk else sdk.copy(status = TelemetrySnapshot.Status.OK,
+                    message = "Dados do carro disponíveis", readings = sdk.readings + climate)
+            }
             publish(snap)
             // SDK ausente ou inacessível não muda sozinho: tenta de novo bem devagar.
             val wait = when (snap.status) {
@@ -108,6 +114,13 @@ object VehicleTelemetry {
             publish(fresh.copy(readings = state.value.readings + fresh.readings))
         }
         return fresh
+    }
+
+    internal fun publishClimateReadback(reading: TelemetrySnapshot.Reading) {
+        _state.update { current ->
+            current.copy(status = TelemetrySnapshot.Status.OK,
+                readings = current.readings + (reading.signal.key to reading))
+        }
     }
 
     /** Os mesmos getters do SDK, consultados uma vez pelo usuário do debug. */

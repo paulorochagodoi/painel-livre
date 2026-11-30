@@ -637,3 +637,15 @@ sintomas gerais relatados sem uma descrição por função ou logs da central.
 
 [Balão de clima em retrato](telas/recuperacao-clima-retrato.png) e
 [balão de mídia em paisagem](telas/recuperacao-midia-paisagem.png).
+
+## Restauração dos controles de climatização 0.5.14
+
+Exceção autorizada pelo dono para os oito controles da prévia publicada 0.5.9.
+Manter a restauração isolada do restante do carro. Conferir os botões com transporte
+sintético na instalação limpa e na atualização sobre a 0.5.12, com preferências preservadas.
+O resultado físico permanece para validação de Paulo.
+
+No Android 10 offline, os oito botões estavam habilitados por padrão na instalação limpa e
+na atualização sobre a 0.5.12. O teste tocou cada botão e conferiu o envio correspondente
+no transporte sintético. Banco e porta-malas não produziram envios.
+[Captura dos controles de clima](telas/clima-ativo-android10.png).

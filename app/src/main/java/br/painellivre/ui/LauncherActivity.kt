@@ -45,6 +45,7 @@ import br.painellivre.adb.SelfAdb
 import br.painellivre.adb.SystemSetup
 import br.painellivre.car.CarCommandRuntime
 import br.painellivre.car.CarCommands
+import br.painellivre.car.Climate059
 import br.painellivre.car.TelemetryCatalog
 import br.painellivre.car.TelemetrySnapshot
 import br.painellivre.car.TelemetryText
@@ -787,7 +788,18 @@ class LauncherActivity : AppCompatActivity() {
     // ── Climatização (só mostra) ────────────────────────────────────────────
 
     private fun renderClimate() {
-        val c = CarReadouts.climate(lastTelemetry)
+        val actual = CarReadouts.climate(lastTelemetry)
+        optimisticClimate.entries.removeAll { (key, value) -> commandState(key) == value }
+        fun value(key: String) = optimisticClimate[key] ?: commandState(key)
+        val c = if (actual == null && optimisticClimate.isEmpty()) null else CarReadouts.Climate(
+            driverC = value("ac_temp_driver"), passengerC = value("ac_temp_pass"),
+            fan = value("ac_fan")?.toInt(), insideC = actual?.insideC, outsideC = actual?.outsideC,
+            auto = value("ac_auto")?.let { it == 1.0 }, ac = value("ac_compressor")?.let { it == 1.0 },
+            recirc = value("ac_recirc")?.let { it == 1.0 }, defrost = value("ac_defrost")?.let { it == 1.0 },
+            on = value("ac_on")?.let { it == 1.0 },
+            driverSeat = actual?.driverSeat ?: CarReadouts.Seat(null, null),
+            passengerSeat = actual?.passengerSeat ?: CarReadouts.Seat(null, null),
+        )
         // Atalho
         val big = findViewById<TextView>(R.id.tileClimateBig)
         if (c?.driverC != null) {
@@ -847,7 +859,7 @@ class LauncherActivity : AppCompatActivity() {
         pop.findViewById<View>(R.id.popClimateSeats).visibility =
             if (listOf(c?.driverSeat?.heat, c?.driverSeat?.vent, c?.passengerSeat?.heat, c?.passengerSeat?.vent).all { it == null }) View.GONE else View.VISIBLE
         climateControls.forEach { (view, key) ->
-            view.isEnabled = commandState(key) != null
+            view.isEnabled = commandAvailable(key)
             view.alpha = if (view.isEnabled) 1f else 0.5f
         }
         pop.findViewById<TextView>(R.id.popClimateState).apply {
@@ -884,10 +896,15 @@ class LauncherActivity : AppCompatActivity() {
     }.getOrNull()
 
     private val climateControls = mutableMapOf<View, String>()
+    private val optimisticClimate = mutableMapOf<String, Double>()
+
+    private fun commandAvailable(key: String): Boolean = if (key in Climate059.keys) {
+        prefs.carCommandsEnabled && prefs.carCommandAllowed(key) && CarCommandRuntime.supportsClimate(key)
+    } else commandState(key) != null
 
     private fun commandState(key: String): Double? {
-        if (!prefs.carCommandsEnabled || !prefs.carCommandAllowed(key) || !prefs.telemetryEnabled ||
-            !CarCommandRuntime.canReadBack(key)) return null
+        if (key !in Climate059.keys && (!prefs.carCommandsEnabled || !prefs.carCommandAllowed(key) ||
+                !prefs.telemetryEnabled || !CarCommandRuntime.canReadBack(key))) return null
         val snapshot = lastTelemetry?.takeIf { it.status == TelemetrySnapshot.Status.OK } ?: return null
         val spec = CarCommands.CATALOG.first { it.key == key }
         return CarCommands.observedState(spec, snapshot.value(key))
@@ -897,7 +914,11 @@ class LauncherActivity : AppCompatActivity() {
     private var commandBusy = false
     private var pendingCommand: Pair<String, Double>? = null
     private fun command(key: String, value: Double) {
-        if (!key.startsWith("media_") && commandState(key) == null) return
+        if (!key.startsWith("media_") && !commandAvailable(key)) return
+        if (key in Climate059.keys) {
+            optimisticClimate[key] = value
+            renderClimate()
+        }
         if (commandBusy) { pendingCommand = key to value; return }
         commandBusy = true
         val media = br.painellivre.ui.aura.CommandFeedback.isMedia(key)
@@ -905,6 +926,11 @@ class LauncherActivity : AppCompatActivity() {
         lifecycleScope.launch {
             try {
                 val message = CarCommandRuntime.execute(this@LauncherActivity, key, value)
+                if (key in Climate059.keys && message.startsWith("Rejeitado") &&
+                    pendingCommand?.first != key && optimisticClimate[key] == value) {
+                    optimisticClimate.remove(key)
+                    renderClimate()
+                }
                 if (br.painellivre.ui.aura.CommandFeedback.showMessage(key, message)) {
                     Toast.makeText(this@LauncherActivity, message, Toast.LENGTH_LONG).show()
                 }
@@ -918,7 +944,7 @@ class LauncherActivity : AppCompatActivity() {
     }
 
     private fun toggleClimate(key: String) {
-        val current = commandState(key) ?: return
+        val current = optimisticClimate[key] ?: commandState(key)
         command(key, CarCommands.toggleValue(current == 1.0))
     }
 
@@ -933,13 +959,13 @@ class LauncherActivity : AppCompatActivity() {
     }
 
     private fun stepFan(up: Boolean) {
-        val current = commandState("ac_fan") ?: return
-        command("ac_fan", CarCommands.fanStep(current.toInt(), up))
+        val current = optimisticClimate["ac_fan"] ?: commandState("ac_fan")
+        command("ac_fan", CarCommands.fanStep(current?.toInt() ?: 0, up))
     }
 
     private fun stepTemp(key: String, up: Boolean) {
-        val current = commandState(key) ?: return
         val spec = CarCommands.CATALOG.first { it.key == key }
+        val current = optimisticClimate[key] ?: commandState(key) ?: spec.min
         command(key, CarCommands.stepValue(spec, current, up))
     }
 

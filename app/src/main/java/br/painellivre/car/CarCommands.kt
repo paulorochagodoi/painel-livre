@@ -10,9 +10,9 @@ package br.painellivre.car
  * bloquear o próximo toque (`CarCommandRuntime`, adaptador Android). Não há mais limite de 1
  * envio/s aqui: cada toque manda na hora; a única serialização que resta é a do adaptador
  * (não dois `sendOnce` ao mesmo tempo). Estado válido e releitura permitida são pré-requisitos
- * de qualquer envio físico, inclusive quando o chamador não é a interface.
+ * de envios físicos fora da exceção de compatibilidade dos oito controles de clima.
  */
-class CarCommands(private val port: Port) {
+class CarCommands(private val port: Port, private val climate059: Boolean = false) {
     data class Spec(val key: String, val label: String, val dev: Int? = null, val fid: Int? = null,
                     val min: Double = 0.0, val max: Double = 1.0, val step: Double = 1.0,
                     val confirmed: Boolean = false, val moves: Boolean = false,
@@ -51,16 +51,19 @@ class CarCommands(private val port: Port) {
             result("Enviando ao Android")
             return result(port.media(key, value))
         }
-        if (!spec.readbackKnown || !port.canReadBack(key)) return result("Rejeitado: releitura indisponível")
+        val legacyClimate = climate059 && key in Climate059.keys
+        if (!legacyClimate && (!spec.readbackKnown || !port.canReadBack(key))) return result("Rejeitado: releitura indisponível")
         if (!port.environmentOk()) return result("Rejeitado: interface ou firmware não confirmada")
-        if (!port.canReadBack(key)) return result("Rejeitado: releitura indisponível")
-        if (observedState(spec, port.read(key)) == null) return result("Rejeitado: estado do controle indisponível")
+        if (!legacyClimate) {
+            if (!port.canReadBack(key)) return result("Rejeitado: releitura indisponível")
+            if (observedState(spec, port.read(key)) == null) return result("Rejeitado: estado do controle indisponível")
+        }
         // Só valores inteiros com escala comprovada podem chegar a setInt.
         val dev = spec.dev ?: return result("Rejeitado: dispositivo não confirmado")
         val fid = spec.fid ?: return result("Rejeitado: endereço de escrita não confirmado")
         if (!port.enabled() || !port.allowed(key)) return result("Rejeitado: liberação retirada antes do envio")
         if (spec.moves && !parked(port.gear())) return result("Rejeitado: câmbio P não confirmado")
-        if (!port.canReadBack(key)) return result("Rejeitado: releitura indisponível")
+        if (!legacyClimate && !port.canReadBack(key)) return result("Rejeitado: releitura indisponível")
         result("Enviando")
         // Passageiro aquecer (carro 29/10): a referência E4 e o teste mandam 6 antes do nível.
         if (key == "seat_heat_pass" && value > 0.0) {
@@ -79,7 +82,9 @@ class CarCommands(private val port: Port) {
     /** Releitura depois de um `send` que mandou de verdade (`Outcome.Sent`). Pode rodar bem depois
      * do `send` ter devolvido o controle para o próximo toque — ver `CarCommandRuntime`. */
     suspend fun confirm(spec: Spec, key: String, value: Double): String {
-        val actualDecoded = if (spec.readbackKnown && port.canReadBack(key)) observedState(spec, port.read(key)) else null
+        val legacyClimate = climate059 && key in Climate059.keys
+        val observed = if ((spec.readbackKnown || legacyClimate) && port.canReadBack(key)) port.read(key) else null
+        val actualDecoded = if (spec.readbackKnown) observedState(spec, observed) else null
         val message = if (actualDecoded == value) "Confirmado pelo estado relido" else "Não confirmado pelo carro (${actualDecoded ?: "sem dado"})"
         port.log(port.now(), key.take(64), value, message)
         return message

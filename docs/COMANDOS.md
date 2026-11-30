@@ -1,6 +1,25 @@
 # Comandos ao carro — interface Aura
 
 
+## Restauração da climatização na 0.5.14
+
+O dono autorizou restaurar a compatibilidade da 0.5.9 para os oito controles de clima.
+Temperatura do motorista e do passageiro, ventilador, liga/desliga, A/C, AUTO, recirculação
+e desembaçador vêm ligados por padrão. As preferências individuais e a chave geral continuam
+valendo, inclusive durante a atualização. Temperatura e ventilador repetem o passo da 0.5.9
+quando falta estado anterior. Os modos voltam a alternar com um toque.
+
+O envio passa pela lista original de comandos, pelos limites de valor, pelo Android 10 e
+pela verificação da interface BYD. A leitura numérica tem lista fixa e só alcança os oito
+sinais de clima. Há uma tentativa de releitura após o envio e a consulta periódica depende
+da preferência de telemetria. Só os cinco controles já marcados na 0.5.9 podem indicar
+confirmação quando a releitura coincide. Liga/desliga, A/C e desembaçador continuam sem
+confirmação comprovada. O estado exibido imediatamente após o toque é provisório.
+
+Bancos, porta-malas, marcha, leituras gerais e outras escritas não entram na exceção.
+O identificador da interface BYD é uma condição necessária. A validação na central ainda
+precisa confirmar que as operações da 0.5.9 têm o mesmo resultado nessa firmware.
+
 ## Climatização — referência 0.5.9 e validação local 0.5.12
 
 Paulo relatou funcionamento dos oito controles na 0.5.9. A tag publicada `v0.5.9-teste`

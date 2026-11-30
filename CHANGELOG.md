@@ -4,6 +4,15 @@ Os APKs de release são assinados com a chave local do projeto (`CN=Painel Livre
 certificado SHA-256 `7290204a…13d9`) e instalam um por cima do outro. Eles não ficam no repositório.
 A v0.4.1 foi a primeira instalada e testada no carro (23/10/2026); as demais validações foram no emulador (`docs/AMBIENTE.md`).
 
+## 0.5.14 (versionCode 20) — restauração da climatização
+
+- Restaura os oito controles e o comportamento dos botões da 0.5.9, ligados
+  por padrão. A compatibilidade com o caminho original se limita aos oito
+  controles no Android 10, após verificar a interface do serviço.
+- A releitura numérica usa uma lista fixa dos sinais de clima. As demais
+  leituras, os bloqueios de bancos e porta-malas e a trava de P permanecem.
+  Liga/desliga, A/C e desembaçador não ganham confirmação nova.
+
 ## 0.5.13 (versionCode 19) — recuperação local da base 0.5.9
 
 APK de recuperação gerado do commit `73628ee4d6e0eb42b84c070c71c0a5891598bfdd`.

@@ -6,6 +6,9 @@ A v0.4.1 foi a primeira instalada e testada no carro (23/10/2026); as demais val
 
 ## 0.5.14 (versionCode 20) — restauração da climatização
 
+APK local gerado do commit `9a5756a7d7354a13716966dccfbd13ef6ce9e6f8`.
+SHA-256 `e3fab6aa720939ca931c96494b42b621068b7a8ed1aec20a28d2fd756ebdf205`. Certificado igual ao da prévia publicada 0.5.9.
+
 - Restaura os oito controles e o comportamento dos botões da 0.5.9, ligados
   por padrão. A compatibilidade com o caminho original se limita aos oito
   controles no Android 10, após verificar a interface do serviço.

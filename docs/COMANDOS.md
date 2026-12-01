@@ -4,7 +4,9 @@
 ## Estado da climatização na 0.5.15
 
 A interface exibe apenas o último estado lido e calcula o ajuste ao chegar
-a vez do pedido. O primeiro toque ainda pode usar o ponto de partida da
+a vez do pedido, com leitura pontual independente da telemetria periódica.
+O próximo ajuste espera a releitura do pedido enviado sair da fila.
+O primeiro toque ainda pode usar o ponto de partida da
 0.5.9 quando falta leitura. Depois de um pedido enviado, rejeitado ou
 substituído, um novo ajuste desse controle sem leitura indica indisponibilidade.
 A compatibilidade física observada corresponde à central usada pelo dono

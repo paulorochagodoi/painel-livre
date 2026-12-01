@@ -8,18 +8,16 @@ import br.painellivre.adb.SelfAdb
 import br.painellivre.info.MediaRepository
 import br.painellivre.util.AppLog
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.async
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
-/** Adaptador Android. Uma fila só para o envio (`send`); nenhuma repetição automática.
- * A releitura (`confirm`) roda em segundo plano, fora da fila: o carro sentia ~1 s entre toques
- * porque o `execute` antigo esperava a releitura inteira antes de devolver o controle à UI
- * (achado do Paulo, 29/10 à tarde). `scope` não é cancelado pela Activity — uma releitura em
- * voo sobrevive a uma troca de tela, só não bloqueia mais o próximo toque.
+/** Serializa envios e mantém a releitura em voo quando a Activity é recriada.
+ * A fila da interface aguarda a releitura dos comandos de clima antes do próximo ajuste.
  */
 object CarCommandRuntime {
     const val ENABLED = "car_commands_enabled"
@@ -31,6 +29,18 @@ object CarCommandRuntime {
     internal fun canReadBack(key: String): Boolean =
         VehicleTelemetry.simulated == null && VehicleTelemetry.hasNamedGetter(key) &&
             CarCommands.CATALOG.any { it.key == key && it.readbackKnown }
+
+    internal suspend fun readClimateState(ctx: Context, key: String): Double? {
+        if (!supportsClimate(key)) return null
+        val spec = CarCommands.CATALOG.first { it.key == key }
+        return CarCommands.observedState(spec, readClimate(ctx.applicationContext, key))
+    }
+
+    private suspend fun readClimate(app: Context, key: String): Double? {
+        val reading = Climate059.read(app, key) ?: return null
+        VehicleTelemetry.publishClimateReadback(reading)
+        return reading.value
+    }
 
     suspend fun execute(ctx: Context, key: String, value: Double): String {
         val app = ctx.applicationContext
@@ -52,17 +62,24 @@ object CarCommandRuntime {
         return when (outcome) {
             is CarCommands.Outcome.Done -> outcome.message
             is CarCommands.Outcome.Sent -> {
-                scope.launch {
+                val confirmation = scope.async {
                     try {
                         delay(100) // Aguarda o assentamento só depois de enviar.
                         commands.confirm(outcome.spec, key, value)
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        AppLog.w("Comando $key = $value: confirmação falhou ${e.javaClass.simpleName}")
+                        "Sem confirmação do carro"
                     }
-                    catch (e: Exception) { AppLog.w("Comando $key = $value: confirmação falhou ${e.javaClass.simpleName}") }
                 }
-                "Enviado"
+                confirmationFeedback(key, confirmation)
             }
         }
     }
+    internal suspend fun confirmationFeedback(key: String, confirmation: Deferred<String>): String =
+        if (key in Climate059.keys) confirmation.await() else "Enviado"
+
     private fun buildEngine(app: Context, settings: br.painellivre.util.Prefs) =
         CarCommands(object : CarCommands.Port {
             override fun enabled() = settings.carCommandsEnabled
@@ -87,11 +104,7 @@ object CarCommandRuntime {
             override fun canReadBack(key: String) =
                 supportsClimate(key) || (settings.telemetryEnabled && CarCommandRuntime.canReadBack(key))
             override suspend fun read(key: String): Double? {
-                if (supportsClimate(key)) {
-                    val reading = Climate059.read(app, key) ?: return null
-                    VehicleTelemetry.publishClimateReadback(reading)
-                    return reading.value
-                }
+                if (supportsClimate(key)) return readClimate(app, key)
                 if (!canReadBack(key)) return null
                 return VehicleTelemetry.refresh(app, listOf(TelemetryCatalog.byKey(key))).value(key)
             }

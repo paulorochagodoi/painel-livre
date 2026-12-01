@@ -10,6 +10,10 @@ internal class ClimateAdjustment(previousRequests: Collection<String> = emptyLis
         requested.add(key)
     }
 
+    suspend fun readTarget(
+        key: String, initial: Double, adjust: (Double) -> Double, read: suspend () -> Double?,
+    ): Double? = target(key, read(), initial, adjust)
+
     fun target(key: String, observed: Double?, initial: Double, adjust: (Double) -> Double): Double? {
         val first = requested.add(key)
         val base = observed ?: initial.takeIf { first } ?: return null

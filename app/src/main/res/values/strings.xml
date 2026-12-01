@@ -109,6 +109,7 @@
     <string name="car_data_no_adb">Sem ADB local</string>
     <string name="car_control_unavailable">Controle indisponível sem leitura do carro</string>
     <string name="climate_toggle">Ligar / desligar</string>
+    <string name="climate_toggle_state">Ligar / desligar · %1$s</string>
     <string name="car_data_error">Leitura indisponível</string>
     <string name="car_data_all">Ver todos os dados</string>
     <string name="range_total">Autonomia total</string>

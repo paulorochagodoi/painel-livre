@@ -870,7 +870,7 @@ class LauncherActivity : AppCompatActivity() {
                 ?: getString(R.string.no_data)
             contentDescription = "${getString(R.string.climate_toggle)}: $state"
             if (!isEnabled) setText(R.string.car_control_unavailable)
-            else text = "${getString(R.string.climate_toggle)} · $state"
+            else text = getString(R.string.climate_toggle_state, state)
         }
     }
 
@@ -918,21 +918,15 @@ class LauncherActivity : AppCompatActivity() {
 
     // Conserva o último pedido enquanto o envio anterior ocupa a fila.
     private var commandBusy = false
-    private var pendingCommand: Pair<String, () -> Double?>? = null
+    private var pendingCommand: Pair<String, suspend () -> Double?>? = null
 
     private fun command(key: String, value: Double) = command(key) { value }
 
-    private fun command(key: String, target: () -> Double?) {
+    private fun command(key: String, target: suspend () -> Double?) {
         if (!key.startsWith("media_") && !commandAvailable(key)) return
         if (commandBusy) {
             pendingCommand?.first?.takeIf { it in Climate059.keys }?.let(climateAdjustment::discard)
             pendingCommand = key to target
-            return
-        }
-        // Calcula ao sair da fila, com o estado lido mais recente.
-        val value = target()
-        if (value == null) {
-            Toast.makeText(this, R.string.car_control_unavailable, Toast.LENGTH_SHORT).show()
             return
         }
         commandBusy = true
@@ -941,6 +935,12 @@ class LauncherActivity : AppCompatActivity() {
         if (!media && !climate) popViews[PopoverState.Id.CLIMATE]?.findViewById<TextView>(R.id.popClimateState)?.text = "Aguarde…"
         lifecycleScope.launch {
             try {
+                // Resolve só quando a fila estiver livre, depois da releitura do pedido anterior.
+                val value = target()
+                if (value == null) {
+                    Toast.makeText(this@LauncherActivity, R.string.car_control_unavailable, Toast.LENGTH_SHORT).show()
+                    return@launch
+                }
                 val message = CarCommandRuntime.execute(this@LauncherActivity, key, value)
                 if (br.painellivre.ui.aura.CommandFeedback.showMessage(key, message)) {
                     Toast.makeText(this@LauncherActivity, message, Toast.LENGTH_LONG).show()
@@ -979,7 +979,11 @@ class LauncherActivity : AppCompatActivity() {
     }
 
     private fun adjustClimate(key: String, initial: Double, adjust: (Double) -> Double) {
-        command(key) { climateAdjustment.target(key, commandState(key), initial, adjust) }
+        command(key) {
+            climateAdjustment.readTarget(key, initial, adjust) {
+                CarCommandRuntime.readClimateState(this@LauncherActivity, key)
+            }
+        }
     }
 
     private fun playOrResume() {

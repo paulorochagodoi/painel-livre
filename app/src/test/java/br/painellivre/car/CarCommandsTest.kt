@@ -1,6 +1,9 @@
 package br.painellivre.car
 
 import br.painellivre.ui.aura.ClimateAdjustment
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
 import org.junit.Test
@@ -177,6 +180,47 @@ class CarCommandsTest {
         assertEquals(1.0, restored.target("ac_on", null, 0.0, toggle))
     }
 
+    @Test fun nextAdjustmentReadsOnDemandEvenAfterOffClearsTheSnapshot() = runBlocking {
+        val key = "ac_fan"
+        val port = Fake().apply { actual = 2.0 }
+        val adjustment = ClimateAdjustment()
+        val up: (Double) -> Double = { CarCommands.fanStep(it.toInt(), up = true) }
+        val off = TelemetrySnapshot(TelemetrySnapshot.Status.OFF)
+        assertNull(off.value(key))
+        assertEquals(3.0, adjustment.readTarget(key, 0.0, up) { port.read(key) })
+        port.actual = 3.0
+        assertNull(off.value(key))
+        assertEquals(4.0, adjustment.readTarget(key, 0.0, up) { port.read(key) })
+        assertEquals(2, port.reads)
+    }
+
+    @Test fun quickSecondAdjustmentWaitsForTheFirstReadback() = runBlocking {
+        val key = "ac_fan"
+        val port = Fake().apply { actual = 2.0 }
+        val commands = CarCommands(port, climate059 = true)
+        val adjustment = ClimateAdjustment()
+        val up: (Double) -> Double = { CarCommands.fanStep(it.toInt(), up = true) }
+        suspend fun sendNext(): Pair<Double, CarCommands.Outcome.Sent> {
+            val target = adjustment.readTarget(key, 0.0, up) { port.read(key) } ?: error("Sem leitura")
+            return target to (commands.send(key, target) as CarCommands.Outcome.Sent)
+        }
+
+        val (firstValue, firstSent) = sendNext()
+        val readback = CompletableDeferred<String>()
+        val queued = async(start = CoroutineStart.UNDISPATCHED) {
+            CarCommandRuntime.confirmationFeedback(key, readback)
+            sendNext().first
+        }
+        assertFalse(queued.isCompleted)
+        assertEquals(1, port.sends.size)
+
+        port.actual = firstValue
+        readback.complete(commands.confirm(firstSent.spec, key, firstValue))
+        assertEquals(3.0, firstValue, 0.0)
+        assertEquals(4.0, queued.await(), 0.0)
+        assertEquals(listOf("3", "4"), port.sends.map { it.substringAfterLast(' ') })
+    }
+
     @Test fun compatibilityReadListContainsOnlyOriginalEightClimateSignals() {
         for (key in Climate059.keys) {
             val signal = TelemetryCatalog.byKey(key)
@@ -345,9 +389,11 @@ class CarCommandsTest {
         assertFalse(ui.contains("rejeitado, outro comando em andamento"))
         assertFalse(ui.contains("delay(350)"))
         assertFalse(ui.contains("pendingStepTarget"))
-        assertTrue(ui.contains("private var pendingCommand: Pair<String, () -> Double?>? = null"))
+        assertTrue(ui.contains("private var pendingCommand: Pair<String, suspend () -> Double?>? = null"))
         assertFalse(ui.contains("optimisticClimate"))
-        assertTrue(ui.contains("climateAdjustment.target(key, commandState(key), initial, adjust)"))
+        assertTrue(ui.contains("climateAdjustment.readTarget(key, initial, adjust)"))
+        assertTrue(ui.contains("CarCommandRuntime.readClimateState(this@LauncherActivity, key)"))
+        assertTrue(runtime.contains("confirmationFeedback(key, confirmation)"))
         assertTrue(ui.contains("let(climateAdjustment::discard)"))
         assertTrue(ui.contains("view.isEnabled = commandAvailable(key)"))
         assertTrue(runtime.contains("commands.send(key, value)"))

@@ -46,6 +46,7 @@ import br.painellivre.adb.SystemSetup
 import br.painellivre.car.CarCommandRuntime
 import br.painellivre.car.CarCommands
 import br.painellivre.car.Climate059
+import br.painellivre.ui.aura.ClimateAdjustment
 import br.painellivre.car.TelemetryCatalog
 import br.painellivre.car.TelemetrySnapshot
 import br.painellivre.car.TelemetryText
@@ -161,6 +162,7 @@ class LauncherActivity : AppCompatActivity() {
         prefs = Prefs(this)
         painter = AuraPainter(colors, density)
 
+        climateAdjustment = ClimateAdjustment(savedInstanceState?.getStringArrayList(STATE_CLIMATE_REQUESTS).orEmpty())
         setupPopovers()
         setupDock()
         setupHome()
@@ -226,6 +228,7 @@ class LauncherActivity : AppCompatActivity() {
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
+        outState.putStringArrayList(STATE_CLIMATE_REQUESTS, climateAdjustment.requestedKeys())
         outState.putInt(STATE_PAGE, page)
         outState.putString(STATE_PICK_MODE, pickMode)
         outState.putString(STATE_POPOVER, screen.open?.name)
@@ -789,16 +792,16 @@ class LauncherActivity : AppCompatActivity() {
 
     private fun renderClimate() {
         val actual = CarReadouts.climate(lastTelemetry)
-        optimisticClimate.entries.removeAll { (key, value) -> commandState(key) == value }
-        fun value(key: String) = optimisticClimate[key] ?: commandState(key)
-        val c = if (actual == null && optimisticClimate.isEmpty()) null else CarReadouts.Climate(
-            driverC = value("ac_temp_driver"), passengerC = value("ac_temp_pass"),
-            fan = value("ac_fan")?.toInt(), insideC = actual?.insideC, outsideC = actual?.outsideC,
-            auto = value("ac_auto")?.let { it == 1.0 }, ac = value("ac_compressor")?.let { it == 1.0 },
-            recirc = value("ac_recirc")?.let { it == 1.0 }, defrost = value("ac_defrost")?.let { it == 1.0 },
+        fun value(key: String) = commandState(key)
+        val c = actual?.copy(
+            driverC = value("ac_temp_driver"),
+            passengerC = value("ac_temp_pass"),
+            fan = value("ac_fan")?.toInt(),
+            auto = value("ac_auto")?.let { it == 1.0 },
+            ac = value("ac_compressor")?.let { it == 1.0 },
+            recirc = value("ac_recirc")?.let { it == 1.0 },
+            defrost = value("ac_defrost")?.let { it == 1.0 },
             on = value("ac_on")?.let { it == 1.0 },
-            driverSeat = actual?.driverSeat ?: CarReadouts.Seat(null, null),
-            passengerSeat = actual?.passengerSeat ?: CarReadouts.Seat(null, null),
         )
         // Atalho
         val big = findViewById<TextView>(R.id.tileClimateBig)
@@ -863,8 +866,11 @@ class LauncherActivity : AppCompatActivity() {
             view.alpha = if (view.isEnabled) 1f else 0.5f
         }
         pop.findViewById<TextView>(R.id.popClimateState).apply {
-            if (isEnabled) text = getString(R.string.climate_toggle)
-            else setText(R.string.car_control_unavailable)
+            val state = c?.on?.let { getString(if (it) R.string.state_on else R.string.state_off) }
+                ?: getString(R.string.no_data)
+            contentDescription = "${getString(R.string.climate_toggle)}: $state"
+            if (!isEnabled) setText(R.string.car_control_unavailable)
+            else text = "${getString(R.string.climate_toggle)} · $state"
         }
     }
 
@@ -896,7 +902,7 @@ class LauncherActivity : AppCompatActivity() {
     }.getOrNull()
 
     private val climateControls = mutableMapOf<View, String>()
-    private val optimisticClimate = mutableMapOf<String, Double>()
+    private lateinit var climateAdjustment: ClimateAdjustment
 
     private fun commandAvailable(key: String): Boolean = if (key in Climate059.keys) {
         prefs.carCommandsEnabled && prefs.carCommandAllowed(key) && CarCommandRuntime.supportsClimate(key)
@@ -912,29 +918,35 @@ class LauncherActivity : AppCompatActivity() {
 
     // Conserva o último pedido enquanto o envio anterior ocupa a fila.
     private var commandBusy = false
-    private var pendingCommand: Pair<String, Double>? = null
-    private fun command(key: String, value: Double) {
+    private var pendingCommand: Pair<String, () -> Double?>? = null
+
+    private fun command(key: String, value: Double) = command(key) { value }
+
+    private fun command(key: String, target: () -> Double?) {
         if (!key.startsWith("media_") && !commandAvailable(key)) return
-        if (key in Climate059.keys) {
-            optimisticClimate[key] = value
-            renderClimate()
+        if (commandBusy) {
+            pendingCommand?.first?.takeIf { it in Climate059.keys }?.let(climateAdjustment::discard)
+            pendingCommand = key to target
+            return
         }
-        if (commandBusy) { pendingCommand = key to value; return }
+        // Calcula ao sair da fila, com o estado lido mais recente.
+        val value = target()
+        if (value == null) {
+            Toast.makeText(this, R.string.car_control_unavailable, Toast.LENGTH_SHORT).show()
+            return
+        }
         commandBusy = true
         val media = br.painellivre.ui.aura.CommandFeedback.isMedia(key)
-        if (!media) popViews[PopoverState.Id.CLIMATE]?.findViewById<TextView>(R.id.popClimateState)?.text = "Aguarde…"
+        val climate = key in Climate059.keys
+        if (!media && !climate) popViews[PopoverState.Id.CLIMATE]?.findViewById<TextView>(R.id.popClimateState)?.text = "Aguarde…"
         lifecycleScope.launch {
             try {
                 val message = CarCommandRuntime.execute(this@LauncherActivity, key, value)
-                if (key in Climate059.keys && message.startsWith("Rejeitado") &&
-                    pendingCommand?.first != key && optimisticClimate[key] == value) {
-                    optimisticClimate.remove(key)
-                    renderClimate()
-                }
                 if (br.painellivre.ui.aura.CommandFeedback.showMessage(key, message)) {
                     Toast.makeText(this@LauncherActivity, message, Toast.LENGTH_LONG).show()
                 }
-                if (!media) popViews[PopoverState.Id.CLIMATE]?.findViewById<TextView>(R.id.popClimateState)?.text = message
+                if (!media && !climate) popViews[PopoverState.Id.CLIMATE]?.findViewById<TextView>(R.id.popClimateState)?.text = message
+                if (climate) renderClimate()
                 renderVolume()
             } finally {
                 commandBusy = false
@@ -944,8 +956,7 @@ class LauncherActivity : AppCompatActivity() {
     }
 
     private fun toggleClimate(key: String) {
-        val current = optimisticClimate[key] ?: commandState(key)
-        command(key, CarCommands.toggleValue(current == 1.0))
+        adjustClimate(key, initial = 0.0) { CarCommands.toggleValue(it == 1.0) }
     }
 
     private fun toggleTrunk() {
@@ -959,14 +970,16 @@ class LauncherActivity : AppCompatActivity() {
     }
 
     private fun stepFan(up: Boolean) {
-        val current = optimisticClimate["ac_fan"] ?: commandState("ac_fan")
-        command("ac_fan", CarCommands.fanStep(current?.toInt() ?: 0, up))
+        adjustClimate("ac_fan", initial = 0.0) { CarCommands.fanStep(it.toInt(), up) }
     }
 
     private fun stepTemp(key: String, up: Boolean) {
         val spec = CarCommands.CATALOG.first { it.key == key }
-        val current = optimisticClimate[key] ?: commandState(key) ?: spec.min
-        command(key, CarCommands.stepValue(spec, current, up))
+        adjustClimate(key, initial = spec.min) { CarCommands.stepValue(spec, it, up) }
+    }
+
+    private fun adjustClimate(key: String, initial: Double, adjust: (Double) -> Double) {
+        command(key) { climateAdjustment.target(key, commandState(key), initial, adjust) }
     }
 
     private fun playOrResume() {
@@ -1421,6 +1434,7 @@ class LauncherActivity : AppCompatActivity() {
         private const val PAGE_HOME = CentralScreen.HOME
         private const val PAGE_NAV = CentralScreen.NAV
         private const val PAGE_APPS = CentralScreen.APPS
+        private const val STATE_CLIMATE_REQUESTS = "aura_climate_requests"
         private const val STATE_PAGE = "aura_page"
         private const val STATE_POPOVER = "aura_popover"
         private const val STATE_ANCHOR = "aura_popover_anchor"

@@ -1,6 +1,15 @@
 # Comandos ao carro — interface Aura
 
 
+## Estado da climatização na 0.5.15
+
+A interface exibe apenas o último estado lido e calcula o ajuste ao chegar
+a vez do pedido. O primeiro toque ainda pode usar o ponto de partida da
+0.5.9 quando falta leitura. Depois de um pedido enviado, rejeitado ou
+substituído, um novo ajuste desse controle sem leitura indica indisponibilidade.
+A compatibilidade física observada corresponde à central usada pelo dono
+na validação da 0.5.9.
+
 ## Restauração da climatização na 0.5.14
 
 O dono autorizou restaurar a compatibilidade da 0.5.9 para os oito controles de clima.

@@ -1,5 +1,6 @@
 package br.painellivre.car
 
+import br.painellivre.ui.aura.ClimateAdjustment
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
 import org.junit.Test
@@ -116,7 +117,12 @@ class CarCommandsTest {
         val climate = CarCommands.CATALOG.filter { it.key in Climate059.keys }
         assertEquals(8, climate.size)
         for (spec in climate) {
-            assertTrue(spec.key, commands.send(spec.key, spec.min) is CarCommands.Outcome.Sent)
+            val initialValue = ClimateAdjustment().target(spec.key, null, spec.min) {
+                if (spec.max == 1.0) CarCommands.toggleValue(it == 1.0)
+                else CarCommands.stepValue(spec, it, up = true)
+            } ?: error("Primeiro toque sem alvo para ${spec.key}")
+            assertTrue(spec.key, commands.send(spec.key, initialValue) is CarCommands.Outcome.Sent)
+            assertTrue(p.sends.last().endsWith("i32 ${CarCommands.toWire(spec, initialValue)}"))
         }
         assertEquals(8, p.sends.size)
         assertEquals(0, p.reads)
@@ -127,6 +133,48 @@ class CarCommandsTest {
         p.environment = false
         assertTrue((commands.send("ac_fan", 1.0) as CarCommands.Outcome.Done).message.contains("interface ou firmware"))
         assertTrue(p.sends.isEmpty())
+    }
+
+    @Test fun climateAfterRejectionOrInconclusiveSendUsesOnlyReadback() = runBlocking {
+        val key = "ac_fan"
+        val up: (Double) -> Double = { CarCommands.fanStep(it.toInt(), up = true) }
+        for (rejected in listOf(true, false)) {
+            val port = Fake().apply { environment = !rejected; sent = false }
+            val commands = CarCommands(port, climate059 = true)
+            val adjustment = ClimateAdjustment()
+            val target = adjustment.target(key, null, 0.0, up) ?: error("Primeiro toque sem alvo")
+            val outcome = commands.send(key, target) as CarCommands.Outcome.Done
+            assertTrue(outcome.message.contains(if (rejected) "Rejeitado" else "inconclusiva"))
+            assertNull(adjustment.target(key, null, 0.0, up))
+            assertEquals(4.0, adjustment.target(key, 3.0, 0.0, up))
+        }
+    }
+
+    @Test fun divergentReadbackIsTheNextBaseEvenWhenTheRequestWasDifferent() = runBlocking {
+        val key = "ac_fan"
+        val up: (Double) -> Double = { CarCommands.fanStep(it.toInt(), up = true) }
+        val port = Fake()
+        val commands = CarCommands(port, climate059 = true)
+        val adjustment = ClimateAdjustment()
+        val target = adjustment.target(key, 3.0, 0.0, up) ?: error("Sem alvo")
+        val outcome = commands.send(key, target) as CarCommands.Outcome.Sent
+        port.actual = 1.0
+        assertTrue(commands.confirm(outcome.spec, key, target).contains("Não confirmado"))
+        assertEquals(2.0, adjustment.target(key, CarCommands.observedState(outcome.spec, port.actual), 0.0, up))
+        port.actual = null
+        assertTrue(commands.confirm(outcome.spec, key, target).contains("sem dado"))
+        assertNull(adjustment.target(key, null, 0.0, up))
+    }
+
+    @Test fun replacedRequestCannotLeaveAnInferredValueForItsControl() {
+        val adjustment = ClimateAdjustment()
+        val key = "ac_auto"
+        val toggle: (Double) -> Double = { CarCommands.toggleValue(it == 1.0) }
+        adjustment.discard(key)
+        val restored = ClimateAdjustment(adjustment.requestedKeys())
+        assertNull(restored.target(key, null, 0.0, toggle))
+        assertEquals(0.0, restored.target(key, 1.0, 0.0, toggle))
+        assertEquals(1.0, restored.target("ac_on", null, 0.0, toggle))
     }
 
     @Test fun compatibilityReadListContainsOnlyOriginalEightClimateSignals() {
@@ -297,8 +345,10 @@ class CarCommandsTest {
         assertFalse(ui.contains("rejeitado, outro comando em andamento"))
         assertFalse(ui.contains("delay(350)"))
         assertFalse(ui.contains("pendingStepTarget"))
-        assertTrue(ui.contains("private var pendingCommand: Pair<String, Double>? = null"))
-        assertTrue(ui.contains("if (key in Climate059.keys)"))
+        assertTrue(ui.contains("private var pendingCommand: Pair<String, () -> Double?>? = null"))
+        assertFalse(ui.contains("optimisticClimate"))
+        assertTrue(ui.contains("climateAdjustment.target(key, commandState(key), initial, adjust)"))
+        assertTrue(ui.contains("let(climateAdjustment::discard)"))
         assertTrue(ui.contains("view.isEnabled = commandAvailable(key)"))
         assertTrue(runtime.contains("commands.send(key, value)"))
         assertTrue(runtime.contains("commands.confirm("))
